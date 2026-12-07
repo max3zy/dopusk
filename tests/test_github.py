@@ -1,0 +1,160 @@
+"""Сбор согласований из PR и публикация паспорта. Сеть подменена."""
+
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from dopusk import github
+from dopusk.checklist import load_checklist
+from dopusk.engine import build_passport
+from dopusk.model import Status
+from dopusk.render import COMMENT_MARKER
+
+from planted import COMMIT, OLD_COMMIT, build_golden
+
+PERSON = {"login": "product-owner", "type": "User"}
+STRANGER = {"login": "passerby", "type": "User"}
+BOT = {"login": "github-actions[bot]", "type": "Bot"}
+
+
+def review(state, commit=COMMIT, user=PERSON, at="2026-12-08T10:00:00Z"):
+    return {"state": state, "commit_id": commit, "user": user, "submitted_at": at, "html_url": "https://gh.example/r"}
+
+
+def comment(body, user=PERSON, at="2026-12-08T11:00:00Z", edited=False, comment_id=1):
+    return {"id": comment_id, "body": body, "user": user, "created_at": at,
+            "updated_at": "2026-12-09T00:00:00Z" if edited else at, "html_url": "https://gh.example/c"}
+
+
+def test_approve_review_is_bound_to_commit_github_recorded():
+    found = github.approvals_from([review("APPROVED", OLD_COMMIT)], [], COMMIT)
+    assert found == [{"by": "product-owner", "commit": OLD_COMMIT, "at": "2026-12-08T10:00:00Z",
+                      "url": "https://gh.example/r", "via": "review"}]
+
+
+def test_later_change_request_or_dismissal_cancels_approval():
+    for state in ("CHANGES_REQUESTED", "DISMISSED"):
+        reviews = [review("APPROVED", at="2026-12-08T10:00:00Z"), review(state, at="2026-12-08T12:00:00Z")]
+        assert github.approvals_from(reviews, [], COMMIT) == []
+    # Обычный комментарий-ревью approve не отменяет.
+    reviews = [review("APPROVED", at="2026-12-08T10:00:00Z"), review("COMMENTED", at="2026-12-08T12:00:00Z")]
+    assert len(github.approvals_from(reviews, [], COMMIT)) == 1
+
+
+def test_signoff_comment_resolves_short_sha_only_for_head():
+    found = github.approvals_from([], [comment(f"/signoff {COMMIT[:8]}\nвсё посмотрел")], COMMIT)
+    assert found[0]["commit"] == COMMIT and found[0]["via"] == "comment"
+    stale = github.approvals_from([], [comment(f"/signoff {OLD_COMMIT[:8]}")], COMMIT)
+    assert stale[0]["commit"] == OLD_COMMIT[:8]
+
+
+@pytest.mark.parametrize(
+    "item",
+    [
+        comment("/signoff"),  # без коммита непонятно, что именно согласовано
+        comment("/signoff abc"),  # слишком короткий sha
+        comment(f"согласен\n/signoff {COMMIT[:8]}"),  # команда должна быть первой строкой
+        comment(f"> /signoff {COMMIT[:8]}"),  # цитата чужой команды
+        comment(f"/signoff {COMMIT[:8]}", edited=True),
+        comment(f"/signoff {COMMIT[:8]}", user=BOT),
+    ],
+)
+def test_comments_that_are_not_a_signoff(item):
+    assert github.approvals_from([], [item], COMMIT) == []
+
+
+def test_bot_reviews_are_ignored():
+    assert github.approvals_from([review("APPROVED", user=BOT)], [], COMMIT) == []
+
+
+def test_only_bot_comment_with_marker_is_reused():
+    comments = [comment(COMMENT_MARKER + " подделка", user=STRANGER, comment_id=5),
+                comment("обычный текст", user=BOT, comment_id=6),
+                comment(COMMENT_MARKER + "\n## Паспорт", user=BOT, comment_id=7)]
+    assert github.find_passport_comment(comments) == 7
+    assert github.find_passport_comment(comments[:2]) is None
+
+
+# --- Команды целиком, с подменённым API --------------------------------------
+
+
+@pytest.fixture
+def api(monkeypatch, tmp_path):
+    calls = []
+    state = {"reviews": [], "comments": []}
+
+    def fake_request(method, path, body=None):
+        calls.append((method, path, body))
+        if method == "GET" and "/reviews" in path:
+            return state["reviews"]
+        if method == "GET" and "/comments" in path:
+            return state["comments"]
+        return {}
+
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps({"pull_request": {"number": 7}}), encoding="utf-8")
+    monkeypatch.setattr(github, "_request", fake_request)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "acme/shop-agent")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("DOPUSK_COMMIT", COMMIT)
+    state["calls"] = calls
+    return state
+
+
+def _signoff_status(root):
+    checklist = load_checklist(root / "release-checklist.yml")
+    passport = build_passport(checklist, root / "evidence", COMMIT)
+    return {item.id: item for item in passport.results}["signoff"]
+
+
+def test_collected_signoff_is_judged_by_core(api, tmp_path, capsys):
+    evidence = build_golden(tmp_path)
+    for name in ("signoff.json", "signoff.json.stamp.json"):
+        (evidence / "signoff" / name).unlink()
+
+    # 1. В PR ничего нет: файл не создаётся, пункт без результата.
+    assert github.main(["signoff", "--evidence", str(evidence)]) == 0
+    assert _signoff_status(tmp_path).status is Status.NO_RESULT
+
+    # 2. Посторонний написал /signoff: отметка есть, но она не от владельца.
+    api["comments"] = [comment(f"/signoff {COMMIT[:8]}", user=STRANGER)]
+    github.main(["signoff", "--evidence", str(evidence)])
+    assert _signoff_status(tmp_path).status is Status.FAILED
+
+    # 3. Владелец одобрил прошлый коммит: устарело.
+    api["reviews"] = [review("APPROVED", OLD_COMMIT)]
+    github.main(["signoff", "--evidence", str(evidence)])
+    result = _signoff_status(tmp_path)
+    assert result.status is Status.STALE and "product-owner" in result.summary
+
+    # 4. Владелец согласовал текущий коммит: пройдено, источник — его комментарий.
+    api["comments"].append(comment(f"/signoff {COMMIT[:8]}", at="2026-12-08T15:00:00Z"))
+    github.main(["signoff", "--evidence", str(evidence)])
+    result = _signoff_status(tmp_path)
+    assert result.status is Status.PASSED and result.source == "https://gh.example/c"
+    capsys.readouterr()
+
+
+def test_comment_is_created_then_updated(api, tmp_path, capsys):
+    passport = tmp_path / "passport.md"
+    passport.write_text(COMMENT_MARKER + "\n## Паспорт релиза", encoding="utf-8")
+
+    github.main(["comment", str(passport)])
+    assert api["calls"][-1][:2] == ("POST", "/repos/acme/shop-agent/issues/7/comments")
+
+    api["comments"] = [comment(COMMENT_MARKER + " старый паспорт", user=BOT, comment_id=42)]
+    github.main(["comment", str(passport)])
+    method, path, body = api["calls"][-1]
+    assert (method, path) == ("PATCH", "/repos/acme/shop-agent/issues/comments/42")
+    assert body["body"].startswith(COMMENT_MARKER)
+    capsys.readouterr()
+
+
+def test_without_pull_request_nothing_is_collected_or_posted(api, tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("GITHUB_EVENT_PATH")
+    assert github.main(["signoff", "--evidence", str(tmp_path / "evidence")]) == 0
+    assert github.main(["comment", str(tmp_path / "нет.md")]) == 0
+    assert api["calls"] == [] and not (tmp_path / "evidence").exists()
+    capsys.readouterr()

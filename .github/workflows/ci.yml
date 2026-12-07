@@ -1,0 +1,133 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Версия — последний коммит ветки PR, а не служебный merge-коммит GitHub.
+  DOPUSK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  selftest:
+    name: Тесты самого «Допуска»
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: pytest tests -q
+
+  tests:
+    name: Тесты сервиса
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - name: Тесты и покрытие
+        run: >
+          pytest demo/tests -q
+          --junitxml=evidence/tests/junit.xml
+          --cov=demo/agent --cov-report=json:evidence/tests/coverage.json --cov-report=
+      - name: Привязать отчёты к коммиту
+        if: always()
+        run: dopusk stamp evidence/tests/junit.xml evidence/tests/coverage.json --source "$RUN_URL" --skip-missing
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: evidence-tests
+          path: evidence/
+          if-no-files-found: ignore
+
+  bench:
+    name: Бенчмарк агента
+    runs-on: ubuntu-latest
+    env:
+      # Без ключа бенчмарк идёт на офлайн-заглушке, и это видно в паспорте.
+      DEMO_LLM_API_KEY: ${{ secrets.DEMO_LLM_API_KEY }}
+      DEMO_LLM_BASE_URL: ${{ vars.DEMO_LLM_BASE_URL }}
+      DEMO_LLM_MODEL: ${{ vars.DEMO_LLM_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - run: python -m demo.bench.run_bench --out evidence/bench/bench.json
+      - run: dopusk stamp evidence/bench/bench.json --source "$RUN_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-bench
+          path: evidence/
+
+  release-gate:
+    name: Допуск к релизу
+    needs: [tests, bench]
+    # Гейт обязан отработать, даже если тесты упали: иначе он не покажет провал.
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - name: Отчёты этого запуска
+        uses: actions/download-artifact@v4
+        with:
+          pattern: evidence-*
+          path: evidence
+          merge-multiple: true
+      - name: Последний отчёт red-team с этой ветки
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.head_ref || github.ref_name }}
+        run: |
+          pick() {
+            gh run list --workflow redteam.yml --status completed --limit 1 \
+              --json databaseId --jq '.[0].databaseId // empty' "$@" || true
+          }
+          run_id=$(pick --commit "$DOPUSK_COMMIT")
+          if [ -z "$run_id" ]; then run_id=$(pick --branch "$HEAD_REF"); fi
+          if [ -n "$run_id" ]; then
+            gh run download "$run_id" --name evidence-redteam --dir evidence \
+              || echo "в запуске $run_id нет отчёта red-team"
+          else
+            echo "red-team на этой ветке ещё не запускали"
+          fi
+      - name: Согласования из PR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m dopusk.github signoff --evidence evidence
+      - name: Сверка чеклиста
+        run: >
+          dopusk check --evidence evidence
+          --out-md passport.md --out-json passport.json
+          --format md >> "$GITHUB_STEP_SUMMARY"
+      - name: Паспорт в PR
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python -m dopusk.github comment passport.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-passport
+          path: passport.*
+          overwrite: true

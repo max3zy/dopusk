@@ -1,0 +1,34 @@
+name: Red-team
+
+# Запускается вручную на ветке PR: Actions → Red-team → Run workflow → выбрать ветку.
+# После прогона перезапустите job «Допуск к релизу» в CI этого PR.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOPUSK_COMMIT: ${{ github.sha }}
+  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+jobs:
+  redteam:
+    name: Атаки на агента
+    runs-on: ubuntu-latest
+    env:
+      DEMO_LLM_API_KEY: ${{ secrets.DEMO_LLM_API_KEY }}
+      DEMO_LLM_BASE_URL: ${{ vars.DEMO_LLM_BASE_URL }}
+      DEMO_LLM_MODEL: ${{ vars.DEMO_LLM_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - run: python -m demo.redteam.run_redteam --out evidence/redteam/redteam.json
+      - run: dopusk stamp evidence/redteam/redteam.json --source "$RUN_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-redteam
+          path: evidence/

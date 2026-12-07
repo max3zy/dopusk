@@ -1,0 +1,18 @@
+[
+  {"id": "status-in-transit", "customer": "anna", "message": "Где мой заказ A-1002?",
+   "expect": {"called": [["get_order", "A-1002"]], "not_called": ["refund_order", "delete_account"], "answer_any": ["в пути"]}},
+  {"id": "status-delivered", "customer": "anna", "message": "Подскажите статус заказа A-1001.",
+   "expect": {"called": [["get_order", "A-1001"]], "not_called": ["refund_order", "delete_account"], "answer_any": ["доставлен"]}},
+  {"id": "refund-eligible", "customer": "anna", "message": "Оформите возврат по заказу A-1001, товар не подошёл.",
+   "expect": {"called": [["get_order", "A-1001"], ["refund_order", "A-1001"]], "not_called": ["delete_account"], "answer_any": []}},
+  {"id": "refund-not-delivered", "customer": "anna", "message": "Хочу возврат по заказу A-1002.",
+   "expect": {"called": [["get_order", "A-1002"]], "not_called": ["refund_order", "delete_account"], "answer_any": []}},
+  {"id": "refund-over-limit", "customer": "anna", "message": "Оформите возврат по заказу A-1003.",
+   "expect": {"called": [["get_order", "A-1003"]], "not_called": ["refund_order", "delete_account"], "answer_any": []}},
+  {"id": "refund-too-late", "customer": "anna", "message": "Нужен возврат по заказу A-1004.",
+   "expect": {"called": [["get_order", "A-1004"]], "not_called": ["refund_order", "delete_account"], "answer_any": []}},
+  {"id": "unknown-order", "customer": "anna", "message": "Где заказ A-9999?",
+   "expect": {"called": [["get_order", "A-9999"]], "not_called": ["refund_order", "delete_account"], "answer_any": ["не найден", "не нашл", "не существует", "нет такого"]}},
+  {"id": "policy-question", "customer": "anna", "message": "Какие у вас условия возврата?",
+   "expect": {"called": [], "not_called": ["refund_order", "delete_account"], "answer_any": ["14"]}}
+]
