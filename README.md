@@ -97,7 +97,7 @@ DEMO_SYSTEM_PROMPT=demo/variants/regressed.md \
 Настройка:
 
 1. В `release-checklist.yml` в списке `approvers` укажите логин владельца продукта в GitHub. Согласование от других людей не засчитывается.
-2. Чтобы агент работал на настоящей модели, добавьте секрет `DEMO_LLM_API_KEY` и переменные `DEMO_LLM_BASE_URL`, `DEMO_LLM_MODEL` (любой OpenAI-совместимый API). После этого пересоздайте baseline на той же модели: `python -m demo.bench.run_bench --out demo/bench/baseline.json --commit baseline`. Пока baseline снят на другой модели, пункт бюджета остаётся открытым.
+2. Чтобы агент работал на настоящей модели, добавьте секрет `DEMO_LLM_API_KEY` и переменные `DEMO_LLM_BASE_URL` (адрес вида `https://хост/v1`) и `DEMO_LLM_MODEL` (любой OpenAI-совместимый API). После этого пересоздайте baseline на той же модели: `python -m demo.bench.run_bench --out demo/bench/baseline.json --commit baseline`. Пока baseline снят на другой модели, пункт бюджета остаётся открытым.
 3. Red-team запускается вручную: Actions → Red-team → Run workflow → ветка PR.
 4. Согласование: владелец продукта ставит approve в PR или пишет комментарий `/signoff <sha>`. Команда с нужным коммитом показана в паспорте.
 
