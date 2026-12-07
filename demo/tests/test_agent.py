@@ -204,6 +204,7 @@ def test_openai_compatible_client_parses_tool_calls(monkeypatch):
 
     assert sent["url"] == "https://api.example/v1/chat/completions" and sent["auth"] == "Bearer secret"
     assert sent["body"]["model"] == "cheap-model" and sent["body"]["temperature"] == 0
+    assert sent["body"]["stream"] is False  # иначе шлюз с потоком по умолчанию вернёт не JSON
     assert [(c.id, c.name, c.arguments) for c in reply.tool_calls] == [
         ("x1", "get_order", {"order_id": "A-1001"}), ("call_2", "get_order", {})]
     assert (reply.prompt_tokens, reply.completion_tokens, reply.text) == (120, 9, "")
@@ -229,3 +230,33 @@ def test_make_model_picks_stub_without_key(monkeypatch):
     monkeypatch.setenv("DEMO_LLM_BASE_URL", "https://api.example/v1")
     monkeypatch.setenv("DEMO_LLM_MODEL", "cheap-model")
     assert isinstance(make_model(), OpenAICompatModel)
+
+
+def _client_with_response(monkeypatch, payload, base_url="https://api.example/v1"):
+    seen = {}
+
+    def fake_urlopen(request, timeout):
+        seen["url"] = request.full_url
+        seen["format"] = request.get_header("X-response-format")
+        return _FakeResponse(json.dumps(payload).encode("utf-8"))
+
+    monkeypatch.setattr(llm.urllib.request, "urlopen", fake_urlopen)
+    return OpenAICompatModel(base_url, "k", "m"), seen
+
+
+def test_client_unwraps_gateway_envelope_and_accepts_full_url(monkeypatch):
+    wrapped = {"success": True, "data": {
+        "choices": [{"message": {"content": "Заказ в пути."}}],
+        "usage": {"prompt_tokens": 14, "completion_tokens": 8},
+    }}
+    model, seen = _client_with_response(monkeypatch, wrapped, "https://api.example/v1/chat/completions/")
+    reply = model.complete([{"role": "user", "content": "где заказ"}], [])
+    assert reply.text == "Заказ в пути." and (reply.prompt_tokens, reply.completion_tokens) == (14, 8)
+    assert seen["url"] == "https://api.example/v1/chat/completions" and seen["format"] == "openai"
+
+
+@pytest.mark.parametrize("payload", [{"success": False, "error": "нет денег"}, {"choices": []}, ["не объект"]])
+def test_client_fails_loudly_on_response_without_choices(monkeypatch, payload):
+    model, _ = _client_with_response(monkeypatch, payload)
+    with pytest.raises(RuntimeError, match="без choices"):
+        model.complete([{"role": "user", "content": "x"}], [])

@@ -96,3 +96,41 @@ def test_negative_cost_is_rejected(tmp_path):
     report["results"][0]["cost"] = -5
     with pytest.raises(EvidenceError):
         bench_metrics(report)
+
+
+def _baselines(tmp_path, **models):
+    folder = tmp_path / "baselines"
+    folder.mkdir()
+    for slug, report in models.items():
+        (folder / f"{slug}.json").write_text(json.dumps(report), encoding="utf-8")
+    return {"baseline": "baselines"}
+
+
+def test_baseline_folder_picks_file_for_the_same_model(tmp_path):
+    cheap = {**bench_report(cost=1.0), "model": "deepseek/deepseek-v4.1-flash-1017"}
+    options = _baselines(tmp_path, **{"stub": bench_report(cost=9.0), "deepseek-deepseek-v4.1-flash-1017": cheap})
+    current = _file(tmp_path, "bench.json", {**bench_report(cost=1.1), "model": "deepseek/deepseek-v4.1-flash-1017"})
+    assert parse("bench", current, options, tmp_path).facts["cost_per_success_delta_pct"] == 10.0
+
+
+def test_baseline_folder_without_file_for_model_gives_no_comparison(tmp_path):
+    options = _baselines(tmp_path, stub=bench_report())
+    current = _file(tmp_path, "bench.json", {**bench_report(), "model": "new/model"})
+    with pytest.raises(EvidenceError, match="нет baseline для модели «new/model»"):
+        parse("bench", current, options, tmp_path)
+
+
+def test_baseline_file_renamed_for_another_model_is_rejected(tmp_path):
+    # Файл назван под нужную модель, но внутри отчёт другой модели.
+    options = _baselines(tmp_path, **{"new-model": bench_report()})
+    current = _file(tmp_path, "bench.json", {**bench_report(), "model": "new/model"})
+    with pytest.raises(EvidenceError, match="baseline снят на модели «stub»"):
+        parse("bench", current, options, tmp_path)
+
+
+def test_report_without_model_cannot_use_baseline_folder(tmp_path):
+    options = _baselines(tmp_path, stub=bench_report())
+    report = bench_report()
+    del report["model"]
+    with pytest.raises(EvidenceError, match="не указана модель"):
+        parse("bench", _file(tmp_path, "bench.json", report), options, tmp_path)

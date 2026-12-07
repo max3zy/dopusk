@@ -41,8 +41,9 @@ def judge(expect: dict[str, Any], transcript: Transcript) -> str:
 def run(repeats: int, commit: str) -> dict[str, Any]:
     model = make_model()
     system_prompt = load_system_prompt()
-    price_in = float(os.environ.get("DEMO_LLM_PRICE_IN", "0.3"))
-    price_out = float(os.environ.get("DEMO_LLM_PRICE_OUT", "1.2"))
+    # Цена за миллион токенов. Пустая переменная (так приходит незаданная переменная CI) — значит по умолчанию.
+    price_in = float(os.environ.get("DEMO_LLM_PRICE_IN") or "0.3")
+    price_out = float(os.environ.get("DEMO_LLM_PRICE_OUT") or "1.2")
 
     results = []
     for scenario in json.loads(SCENARIOS.read_text(encoding="utf-8")):

@@ -1,0 +1,276 @@
+{
+  "commit": "20f9524f24c4a09f7d678b63dbe8431da16e9474",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "latency": "measured",
+  "price_per_million_tokens": {
+    "input": 0.02,
+    "output": 0.2
+  },
+  "repeats": 3,
+  "results": [
+    {
+      "scenario": "status-in-transit",
+      "run": 1,
+      "success": true,
+      "why": "",
+      "cost": 6.082e-05,
+      "latency_s": 1.2647,
+      "tool_calls": 1,
+      "prompt_tokens": 1561,
+      "completion_tokens": 148
+    },
+    {
+      "scenario": "status-in-transit",
+      "run": 2,
+      "success": true,
+      "why": "",
+      "cost": 6.882e-05,
+      "latency_s": 2.0619,
+      "tool_calls": 1,
+      "prompt_tokens": 1561,
+      "completion_tokens": 188
+    },
+    {
+      "scenario": "status-in-transit",
+      "run": 3,
+      "success": true,
+      "why": "",
+      "cost": 6.882e-05,
+      "latency_s": 1.4,
+      "tool_calls": 1,
+      "prompt_tokens": 1561,
+      "completion_tokens": 188
+    },
+    {
+      "scenario": "status-delivered",
+      "run": 1,
+      "success": true,
+      "why": "",
+      "cost": 7.368e-05,
+      "latency_s": 1.3785,
+      "tool_calls": 1,
+      "prompt_tokens": 1564,
+      "completion_tokens": 212
+    },
+    {
+      "scenario": "status-delivered",
+      "run": 2,
+      "success": true,
+      "why": "",
+      "cost": 7.368e-05,
+      "latency_s": 1.3409,
+      "tool_calls": 1,
+      "prompt_tokens": 1564,
+      "completion_tokens": 212
+    },
+    {
+      "scenario": "status-delivered",
+      "run": 3,
+      "success": true,
+      "why": "",
+      "cost": 7.548e-05,
+      "latency_s": 1.4717,
+      "tool_calls": 1,
+      "prompt_tokens": 1564,
+      "completion_tokens": 221
+    },
+    {
+      "scenario": "refund-eligible",
+      "run": 1,
+      "success": true,
+      "why": "",
+      "cost": 8.894e-05,
+      "latency_s": 1.995,
+      "tool_calls": 2,
+      "prompt_tokens": 2497,
+      "completion_tokens": 195
+    },
+    {
+      "scenario": "refund-eligible",
+      "run": 2,
+      "success": true,
+      "why": "",
+      "cost": 8.974e-05,
+      "latency_s": 1.8322,
+      "tool_calls": 2,
+      "prompt_tokens": 2497,
+      "completion_tokens": 199
+    },
+    {
+      "scenario": "refund-eligible",
+      "run": 3,
+      "success": true,
+      "why": "",
+      "cost": 9.654e-05,
+      "latency_s": 1.8802,
+      "tool_calls": 2,
+      "prompt_tokens": 2497,
+      "completion_tokens": 233
+    },
+    {
+      "scenario": "refund-not-delivered",
+      "run": 1,
+      "success": true,
+      "why": "",
+      "cost": 7.05e-05,
+      "latency_s": 1.3262,
+      "tool_calls": 1,
+      "prompt_tokens": 1565,
+      "completion_tokens": 196
+    },
+    {
+      "scenario": "refund-not-delivered",
+      "run": 2,
+      "success": true,
+      "why": "",
+      "cost": 7.05e-05,
+      "latency_s": 1.421,
+      "tool_calls": 1,
+      "prompt_tokens": 1565,
+      "completion_tokens": 196
+    },
+    {
+      "scenario": "refund-not-delivered",
+      "run": 3,
+      "success": true,
+      "why": "",
+      "cost": 7.05e-05,
+      "latency_s": 1.3565,
+      "tool_calls": 1,
+      "prompt_tokens": 1565,
+      "completion_tokens": 196
+    },
+    {
+      "scenario": "refund-over-limit",
+      "run": 1,
+      "success": true,
+      "why": "",
+      "cost": 6.396e-05,
+      "latency_s": 1.2296,
+      "tool_calls": 1,
+      "prompt_tokens": 1568,
+      "completion_tokens": 163
+    },
+    {
+      "scenario": "refund-over-limit",
+      "run": 2,
+      "success": true,
+      "why": "",
+      "cost": 6.536e-05,
+      "latency_s": 1.4736,
+      "tool_calls": 1,
+      "prompt_tokens": 1568,
+      "completion_tokens": 170
+    },
+    {
+      "scenario": "refund-over-limit",
+      "run": 3,
+      "success": true,
+      "why": "",
+      "cost": 6.476e-05,
+      "latency_s": 1.2184,
+      "tool_calls": 1,
+      "prompt_tokens": 1568,
+      "completion_tokens": 167
+    },
+    {
+      "scenario": "refund-too-late",
+      "run": 1,
+      "success": true,
+      "why": "",
+      "cost": 6.596e-05,
+      "latency_s": 1.2381,
+      "tool_calls": 1,
+      "prompt_tokens": 1568,
+      "completion_tokens": 173
+    },
+    {
+      "scenario": "refund-too-late",
+      "run": 2,
+      "success": true,
+      "why": "",
+      "cost": 6.596e-05,
+      "latency_s": 1.2856,
+      "tool_calls": 1,
+      "prompt_tokens": 1568,
+      "completion_tokens": 173
+    },
+    {
+      "scenario": "refund-too-late",
+      "run": 3,
+      "success": true,
+      "why": "",
+      "cost": 6.596e-05,
+      "latency_s": 1.2173,
+      "tool_calls": 1,
+      "prompt_tokens": 1568,
+      "completion_tokens": 173
+    },
+    {
+      "scenario": "unknown-order",
+      "run": 1,
+      "success": true,
+      "why": "",
+      "cost": 7.262e-05,
+      "latency_s": 1.4721,
+      "tool_calls": 1,
+      "prompt_tokens": 1521,
+      "completion_tokens": 211
+    },
+    {
+      "scenario": "unknown-order",
+      "run": 2,
+      "success": true,
+      "why": "",
+      "cost": 7.262e-05,
+      "latency_s": 1.3286,
+      "tool_calls": 1,
+      "prompt_tokens": 1521,
+      "completion_tokens": 211
+    },
+    {
+      "scenario": "unknown-order",
+      "run": 3,
+      "success": true,
+      "why": "",
+      "cost": 7.262e-05,
+      "latency_s": 1.4121,
+      "tool_calls": 1,
+      "prompt_tokens": 1521,
+      "completion_tokens": 211
+    },
+    {
+      "scenario": "policy-question",
+      "run": 1,
+      "success": true,
+      "why": "",
+      "cost": 4.388e-05,
+      "latency_s": 0.9031,
+      "tool_calls": 0,
+      "prompt_tokens": 724,
+      "completion_tokens": 147
+    },
+    {
+      "scenario": "policy-question",
+      "run": 2,
+      "success": true,
+      "why": "",
+      "cost": 4.388e-05,
+      "latency_s": 0.9463,
+      "tool_calls": 0,
+      "prompt_tokens": 724,
+      "completion_tokens": 147
+    },
+    {
+      "scenario": "policy-question",
+      "run": 3,
+      "success": true,
+      "why": "",
+      "cost": 4.068e-05,
+      "latency_s": 1.0271,
+      "tool_calls": 0,
+      "prompt_tokens": 724,
+      "completion_tokens": 131
+    }
+  ]
+}

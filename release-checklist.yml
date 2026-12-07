@@ -27,7 +27,8 @@ checks:
   - id: budget
     title: Бюджет стоимости и latency
     owner: автор изменения
-    evidence: {kind: bench, path: bench/bench.json, baseline: demo/bench/baseline.json}
+    # baseline — папка, в ней по файлу на модель: сравнивать разные модели между собой нельзя.
+    evidence: {kind: bench, path: bench/bench.json, baseline: demo/bench/baselines}
     rule:
       - {fact: tasks, min: 16, label: прогонов в бенчмарке}
       - {fact: cost_per_success_delta_pct, max: 15, label: "рост стоимости успешной задачи, %"}
