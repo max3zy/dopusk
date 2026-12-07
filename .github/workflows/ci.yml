@@ -62,6 +62,9 @@ jobs:
       DEMO_LLM_API_KEY: ${{ secrets.DEMO_LLM_API_KEY }}
       DEMO_LLM_BASE_URL: ${{ vars.DEMO_LLM_BASE_URL }}
       DEMO_LLM_MODEL: ${{ vars.DEMO_LLM_MODEL }}
+      # Цена за миллион токенов, чтобы вход и выход взвешивались как в счёте.
+      DEMO_LLM_PRICE_IN: ${{ vars.DEMO_LLM_PRICE_IN }}
+      DEMO_LLM_PRICE_OUT: ${{ vars.DEMO_LLM_PRICE_OUT }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

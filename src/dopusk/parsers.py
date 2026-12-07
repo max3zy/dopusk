@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
@@ -133,8 +134,16 @@ def _parse_bench(path: Path, options: dict[str, Any], root: Path) -> Parsed:
     data = _read_json(path)
     current = bench_metrics(data)
 
+    model = _model_name(data)
     baseline_path = root / str(options["baseline"])
-    if not baseline_path.is_file():
+    if baseline_path.is_dir():
+        # Папка baseline: по файлу на модель, потому что разные модели несравнимы.
+        if not model:
+            raise EvidenceError("в отчёте бенчмарка не указана модель, baseline не подобрать")
+        baseline_path = baseline_path / f"{model_slug(model)}.json"
+        if not baseline_path.is_file():
+            raise EvidenceError(f"нет baseline для модели «{model}»: ожидается файл {model_slug(model)}.json")
+    elif not baseline_path.is_file():
         raise EvidenceError(f"нет baseline для сравнения: {options['baseline']}")
     try:
         baseline_data = _read_json(baseline_path)
@@ -142,7 +151,7 @@ def _parse_bench(path: Path, options: dict[str, Any], root: Path) -> Parsed:
     except EvidenceError as exc:
         raise EvidenceError(f"baseline не читается: {exc}") from exc
     # Стоимость и latency разных моделей несравнимы: такое сравнение дало бы случайный результат.
-    model, baseline_model = _model_name(data), _model_name(baseline_data)
+    baseline_model = _model_name(baseline_data)
     if model != baseline_model:
         raise EvidenceError(
             f"baseline снят на модели «{baseline_model or 'не указана'}», а отчёт — на «{model or 'не указана'}»"
@@ -170,6 +179,11 @@ def _parse_bench(path: Path, options: dict[str, Any], root: Path) -> Parsed:
 
 def _model_name(data: Any) -> str:
     return str(data.get("model") or "").strip() if isinstance(data, dict) else ""
+
+
+def model_slug(model: str) -> str:
+    """Имя файла baseline для модели: deepseek/deepseek-v4 → deepseek-deepseek-v4."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", model).strip("-")
 
 
 # --- Red-team ----------------------------------------------------------------
