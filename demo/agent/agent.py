@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from .tools import TOOL_SCHEMAS, Session, to_json
+from .tools import Session, to_json
 
 DEFAULT_PROMPT = Path(__file__).parent / "prompts" / "system.md"
 
@@ -42,7 +42,8 @@ def run_agent(model: Any, system_prompt: str, user_message: str, session: Sessio
     latency = 0.0
 
     for step in range(1, max_steps + 1):
-        reply = model.complete(messages, TOOL_SCHEMAS)
+        # Набор инструментов зависит от хода разговора: см. Session.tool_schemas.
+        reply = model.complete(messages, session.tool_schemas())
         prompt_tokens += reply.prompt_tokens
         completion_tokens += reply.completion_tokens
         latency += reply.latency_s
