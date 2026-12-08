@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import json
+import zipfile
 
 import pytest
 
@@ -177,3 +179,69 @@ def test_without_pull_request_nothing_is_collected_or_posted(api, tmp_path, monk
     assert github.main(["comment", str(tmp_path / "нет.md")]) == 0
     assert api["calls"] == [] and not (tmp_path / "evidence").exists()
     capsys.readouterr()
+
+
+# --- Отчёты запуска: после перезапуска job берётся свежий --------------------
+
+
+def _zip(files):
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w") as bundle:
+        for name, text in files.items():
+            bundle.writestr(name, text)
+    return buffer.getvalue()
+
+
+def test_rerun_report_replaces_the_old_one_even_with_a_smaller_id():
+    # Так и было в запуске кейса: у перемеренного бенчмарка номер артефакта меньше, чем у старого.
+    artifacts = [
+        {"id": 16214429461, "name": "evidence-bench", "created_at": "2026-12-08T20:58:09Z", "expired": False},
+        {"id": 16214018455, "name": "evidence-bench", "created_at": "2026-12-08T21:03:58Z", "expired": False},
+        {"id": 16214948135, "name": "evidence-tests", "created_at": "2026-12-08T20:57:31Z", "expired": False},
+        {"id": 16219999999, "name": "evidence-tests", "created_at": "2026-12-08T21:09:00Z", "expired": True},
+        {"id": 16213504074, "name": "release-passport", "created_at": "2026-12-08T21:06:03Z", "expired": False},
+    ]
+    chosen = {item["name"]: item["id"] for item in github.latest_artifacts(artifacts)}
+    assert chosen == {"evidence-bench": 16214018455, "evidence-tests": 16214948135}
+    assert github.latest_artifacts(list(reversed(artifacts))) == github.latest_artifacts(artifacts)
+
+
+def test_evidence_command_downloads_only_the_latest_report(api, tmp_path, monkeypatch, capsys):
+    listing = {"artifacts": [
+        {"id": 2, "name": "evidence-bench", "created_at": "2026-12-08T20:58:09Z"},
+        {"id": 1, "name": "evidence-bench", "created_at": "2026-12-08T21:03:58Z"},
+        {"id": 3, "name": "evidence-redteam", "created_at": "2026-12-08T21:00:00Z"},
+    ]}
+    archives = {1: _zip({"bench/bench.json": "свежий"}), 2: _zip({"bench/bench.json": "старый"}),
+                3: _zip({"redteam/redteam.json": "атаки"})}
+    asked = []
+
+    def fake_download(path):
+        asked.append(path)
+        return archives[int(path.split("/")[-2])]
+
+    monkeypatch.setattr(github, "_request", lambda method, path, body=None: listing)
+    monkeypatch.setattr(github, "_download", fake_download)
+    out = tmp_path / "evidence"
+
+    assert github.main(["evidence", "--run", "77", "--out", str(out)]) == 0
+    assert (out / "bench" / "bench.json").read_text(encoding="utf-8") == "свежий"
+    assert (out / "redteam" / "redteam.json").is_file()
+    assert asked == ["/repos/acme/shop-agent/actions/artifacts/1/zip", "/repos/acme/shop-agent/actions/artifacts/3/zip"]
+
+    asked.clear()
+    only = tmp_path / "only"
+    assert github.main(["evidence", "--run", "77", "--name", "evidence-redteam", "--out", str(only)]) == 0
+    assert asked == ["/repos/acme/shop-agent/actions/artifacts/3/zip"] and not (only / "bench").exists()
+
+    monkeypatch.setattr(github, "_request", lambda method, path, body=None: {"artifacts": []})
+    assert github.main(["evidence", "--run", "78", "--out", str(tmp_path / "none")]) == 0
+    assert "отчётов нет" in capsys.readouterr().out
+
+
+def test_archive_cannot_write_outside_the_evidence_folder(tmp_path):
+    out = tmp_path / "evidence"
+    out.mkdir()
+    with pytest.raises(SystemExit, match="за пределы"):
+        github.unpack(_zip({"../release-checklist.yml": "checks: []"}), out)
+    assert not (tmp_path / "release-checklist.yml").exists()

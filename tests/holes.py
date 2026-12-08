@@ -67,6 +67,10 @@ HOLES = [
      "отозванный approve засчитывается"),
     ("github.py", '"commit": head_sha if head_sha.startswith(prefix) else prefix,', '"commit": head_sha,',
      "/signoff на старый коммит засчитывается за текущий"),
+    ("github.py", "if name not in latest or key > latest[name][0]:", "if name not in latest:",
+     "после перезапуска job гейт берёт первый попавшийся отчёт, а не свежий"),
+    ("github.py", "if root != target and root not in target.parents:", "if False:",
+     "архив с отчётами пишет файлы за пределы папки доказательств"),
 ]
 
 
