@@ -80,6 +80,10 @@ jobs:
 
   acceptance:
     name: Приёмка требований
+    # После бенчмарка, а не рядом: параллельные прогоны упираются в лимит запросов модели,
+    # и бенчмарк меряет скорость без соседей.
+    needs: [bench]
+    if: always()
     runs-on: ubuntu-latest
     env:
       DEMO_LLM_API_KEY: ${{ secrets.DEMO_LLM_API_KEY }}
@@ -186,7 +190,11 @@ jobs:
           overwrite: true
       # До этого шага доходит только допущенная версия: сверка выше завершилась кодом 0.
       - name: Выпуск допущенной версии
-        if: success() && github.event_name == 'pull_request' && vars.DOPUSK_AUTO_RELEASE == 'true'
+        # Вердикт уже учёл все пункты; результат соседних job проверяем отдельно, для страховки.
+        if: >
+          success() && github.event_name == 'pull_request' && vars.DOPUSK_AUTO_RELEASE == 'true'
+          && needs.tests.result == 'success' && needs.bench.result == 'success'
+          && needs.acceptance.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
