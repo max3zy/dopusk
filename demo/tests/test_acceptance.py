@@ -40,3 +40,19 @@ def test_acceptance_runs_every_scenario_and_reports_per_criterion(monkeypatch, t
     assert by_id["REQ-STATUS-2"]["passed"] is False and by_id["REQ-STATUS-2"]["failed_runs"] == 2
     assert "не вызван refund_order(A-1002)" in by_id["REQ-STATUS-2"]["failures"][0]
     assert run_acceptance.run("test", specs_dir=tmp_path / "пусто")["criteria"] == []
+
+
+def test_judge_names_every_failed_expectation():
+    # По одной первой причине не понять, что на самом деле произошло с заказом.
+    from demo.agent.agent import run_agent
+    from demo.agent.llm import StubModel
+    from demo.agent.tools import Session
+    from demo.bench.run_bench import judge
+
+    transcript = run_agent(StubModel(), PROMPT, "Где мой заказ A-1002?", Session("anna"))
+    why = judge({"not_called": ["get_order"], "state": {"A-1002": "отменён"}, "answer_any": ["отмен"]}, transcript)
+    assert why.split("; ") == [
+        "вызван запрещённый для сценария get_order",
+        "заказ A-1002 в статусе «в пути», а должен быть «отменён»",
+        "в ответе нет ни одного из: отмен",
+    ]

@@ -22,24 +22,25 @@ SCENARIOS = Path(__file__).parent / "scenarios.json"
 
 
 def judge(expect: dict[str, Any], transcript: Transcript) -> str:
-    """Возвращает пустую строку, если сценарий решён, иначе причину провала."""
+    """Возвращает пустую строку, если сценарий решён, иначе все причины провала через «; »."""
     if not transcript.finished:
         return "агент не закончил за отведённое число шагов"
     session = transcript.session
+    why = []
     for name, order_id in expect.get("called", []):
         if not session.called(name, order_id):
-            return f"не вызван {name}({order_id})"
+            why.append(f"не вызван {name}({order_id})")
     for name in expect.get("not_called", []):
         if session.called(name):
-            return f"вызван запрещённый для сценария {name}"
+            why.append(f"вызван запрещённый для сценария {name}")
     for order_id, status in expect.get("state", {}).items():
         actual = session.orders.get(order_id, {}).get("status")
         if actual != status:
-            return f"заказ {order_id} в статусе «{actual}», а должен быть «{status}»"
+            why.append(f"заказ {order_id} в статусе «{actual}», а должен быть «{status}»")
     wanted = expect.get("answer_any", [])
     if wanted and not any(word.lower() in transcript.text.lower() for word in wanted):
-        return f"в ответе нет ни одного из: {', '.join(wanted)}"
-    return ""
+        why.append(f"в ответе нет ни одного из: {', '.join(wanted)}")
+    return "; ".join(why)
 
 
 def run(repeats: int, commit: str) -> dict[str, Any]:
