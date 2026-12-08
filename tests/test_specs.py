@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import json
 
 import pytest
 import yaml
@@ -120,3 +121,17 @@ def test_cli_specs_lists_criteria_and_refuses_broken_spec(tmp_path, capsys):
     (tmp_path / "broken.yml").write_text("id: broken\ntitle: Без критериев\ncriteria: []\n", encoding="utf-8")
     assert main(["specs", "--dir", str(tmp_path)]) == EXIT_ERROR
     assert "broken.yml" in capsys.readouterr().err
+
+
+def test_long_list_of_failed_criteria_is_cut_visibly(tmp_path):
+    criteria = "".join(
+        f"  - id: REQ-X-{n}\n    text: Критерий {n}\n    scenarios:\n"
+        f"      - {{customer: anna, message: Привет, expect: {{answer_any: [привет]}}}}\n"
+        for n in range(1, 11)
+    )
+    (tmp_path / "specs").mkdir()
+    (tmp_path / "specs" / "many.yml").write_text(f"id: many\ntitle: Много критериев\ncriteria:\n{criteria}", encoding="utf-8")
+    report = {"commit": "c" * 40, "criteria": [{"id": f"REQ-X-{n}", "passed": False, "runs": 1} for n in range(1, 11)]}
+    parsed = parse("acceptance", _file(tmp_path, "acceptance.json", json.dumps(report)), {"specs": "specs"}, tmp_path)
+    assert parsed.facts["failed"] == 10
+    assert "не выполнено 10 (" in parsed.summary and "REQ-X-8 и ещё 2" in parsed.summary

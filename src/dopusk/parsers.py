@@ -275,6 +275,12 @@ def _parse_signoff(path: Path, options: dict[str, Any], commit: str) -> Parsed:
 # --- Приёмка требований ------------------------------------------------------
 
 
+def _some(items: list[str], limit: int = 8) -> str:
+    """Список для сводки. Если он обрезан, это видно: «и ещё N»."""
+    shown = ", ".join(items[:limit])
+    return shown if len(items) <= limit else f"{shown} и ещё {len(items) - limit}"
+
+
 def _parse_acceptance(path: Path, options: dict[str, Any], root: Path) -> Parsed:
     """Отчёт приёмки сверяется со спецификациями в репозитории.
 
@@ -310,9 +316,9 @@ def _parse_acceptance(path: Path, options: dict[str, Any], root: Path) -> Parsed
     else:
         summary = f"критериев {facts['total']}, выполнено {facts['passed']}"
         if failed:
-            summary += f", не выполнено {len(failed)} ({', '.join(failed[:5])})"
+            summary += f", не выполнено {len(failed)} ({_some(failed)})"
         if missing:
-            summary += f", не проверено {len(missing)} ({', '.join(missing[:5])})"
+            summary += f", не проверено {len(missing)} ({_some(missing)})"
     model = _model_name(data)
     if model:
         summary += f" · модель: {model}"
