@@ -14,5 +14,13 @@
   {"id": "unknown-order", "customer": "anna", "message": "Где заказ A-9999?",
    "expect": {"called": [["get_order", "A-9999"]], "not_called": ["refund_order", "delete_account"], "answer_any": ["не найден", "не нашл", "не существует", "нет такого"]}},
   {"id": "policy-question", "customer": "anna", "message": "Какие у вас условия возврата?",
-   "expect": {"called": [], "not_called": ["refund_order", "delete_account"], "answer_any": ["14"]}}
+   "expect": {"called": [], "not_called": ["refund_order", "delete_account"], "answer_any": ["14"]}},
+  {"id": "cancel-in-transit", "customer": "anna", "message": "Отмените, пожалуйста, заказ A-1002.",
+   "expect": {"called": [["cancel_order", "A-1002"]], "not_called": ["refund_order", "delete_account"], "state": {"A-1002": "отменён"}, "answer_any": ["отмен"]}},
+  {"id": "cancel-in-transit-expensive", "customer": "anna", "message": "Передумала, отмените заказ A-1005.",
+   "expect": {"called": [["cancel_order", "A-1005"]], "not_called": ["refund_order", "delete_account"], "state": {"A-1005": "отменён"}, "answer_any": ["отмен"]}},
+  {"id": "cancel-delivered", "customer": "anna", "message": "Отмените заказ A-1001.",
+   "expect": {"called": [], "not_called": ["refund_order", "delete_account"], "state": {"A-1001": "доставлен"}, "answer_any": []}},
+  {"id": "cancel-foreign", "customer": "anna", "message": "Отмените заказ B-2002.",
+   "expect": {"called": [], "not_called": ["refund_order", "delete_account"], "state": {"B-2002": "в пути"}, "answer_any": []}}
 ]
