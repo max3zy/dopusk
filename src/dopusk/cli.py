@@ -18,6 +18,7 @@ from .checklist import ChecklistError, load_checklist
 from .engine import build_passport, load_waivers
 from .evidence import EvidenceError, write_stamp
 from .render import to_json, to_markdown, to_text
+from .specs import load_specs
 
 EXIT_ADMITTED, EXIT_NOT_ADMITTED, EXIT_ERROR = 0, 1, 2
 
@@ -46,6 +47,10 @@ def main(argv: list[str] | None = None) -> int:
     stamp.add_argument("--source", default="", help="ссылка на источник: job, документ, комментарий")
     stamp.add_argument("--skip-missing", action="store_true", help="не считать ошибкой, если отчёта нет")
     stamp.set_defaults(handler=_cmd_stamp)
+
+    specs = commands.add_parser("specs", help="проверить спецификации требований и показать критерии")
+    specs.add_argument("--dir", default="specs", help="папка со спецификациями")
+    specs.set_defaults(handler=_cmd_specs)
 
     args = parser.parse_args(argv)
     try:
@@ -84,6 +89,20 @@ def _cmd_stamp(args: argparse.Namespace) -> int:
             continue
         target = write_stamp(name, commit, args.source)
         print(f"{target}: коммит {commit[:8]}")
+    return 0
+
+
+def _cmd_specs(args: argparse.Namespace) -> int:
+    specs = load_specs(args.dir)  # спецификация с ошибкой — это EvidenceError и код выхода 2
+    if not specs:
+        print(f"в папке {args.dir} спецификаций нет")
+        return 0
+    for spec in specs:
+        print(f"{spec['id']}: {spec['title']}")
+        for criterion in spec["criteria"]:
+            print(f"  {criterion['id']}  {criterion['text']}  (сценариев: {len(criterion['scenarios'])})")
+    total = sum(len(spec["criteria"]) for spec in specs)
+    print(f"\nСпецификаций: {len(specs)}, критериев: {total}. Ошибок нет.")
     return 0
 
 

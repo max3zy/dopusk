@@ -150,6 +150,9 @@ class StubModel:
         return "say", text
 
 
+RETRY_PAUSES = (0, 2, 6, 15, 30, 60)
+
+
 class OpenAICompatModel:
     """Клиент к /chat/completions. Подходит для DeepSeek, Qwen, GLM, OpenRouter и других совместимых API."""
 
@@ -162,19 +165,19 @@ class OpenAICompatModel:
         self.api_key = api_key
         self.name = model
         self.timeout = timeout
+        self.last_request_s = 0.0
+
+    def ask(self, messages: list[dict[str, Any]]) -> str:
+        """Вопрос без инструментов: вернуть текст ответа."""
+        data = self._chat({"model": self.name, "messages": messages, "temperature": 0, "stream": False})
+        return data["choices"][0]["message"].get("content") or ""
 
     def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ModelReply:
         # stream задаём явно: часть шлюзов (например, Cline API) по умолчанию отвечает потоком.
         body = {"model": self.name, "messages": messages, "tools": tools, "temperature": 0, "stream": False}
-        started = time.perf_counter()
-        data = self._post(body)
-        latency = time.perf_counter() - started
-
-        # Те же шлюзы могут завернуть ответ в {"success": ..., "data": {...}}.
-        if isinstance(data, dict) and "choices" not in data and isinstance(data.get("data"), dict):
-            data = data["data"]
-        if not isinstance(data, dict) or not data.get("choices"):
-            raise RuntimeError(f"модель вернула ответ без choices: {json.dumps(data, ensure_ascii=False)[:300]}")
+        data = self._chat(body)
+        # Только удачная попытка: ожидание после «слишком много запросов» — не скорость модели.
+        latency = self.last_request_s
         message = data["choices"][0]["message"]
         calls = []
         for index, item in enumerate(message.get("tool_calls") or [], start=1):
@@ -194,17 +197,30 @@ class OpenAICompatModel:
             latency_s=round(latency, 4),
         )
 
+    def _chat(self, body: dict[str, Any]) -> dict[str, Any]:
+        data = self._post(body)
+        # Часть шлюзов заворачивает ответ в {"success": ..., "data": {...}}.
+        if isinstance(data, dict) and "choices" not in data and isinstance(data.get("data"), dict):
+            data = data["data"]
+        if not isinstance(data, dict) or not data.get("choices"):
+            raise RuntimeError(f"модель вернула ответ без choices: {json.dumps(data, ensure_ascii=False)[:300]}")
+        return data
+
     def _post(self, body: dict[str, Any]) -> dict[str, Any]:
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
         headers = {"Content-Type": "application/json", "Authorization": f"Bearer {self.api_key}",
                    "X-Response-Format": "openai"}
         last_error: Exception | None = None
-        for pause in (0, 2, 6):
+        # Шлюз режет частые запросы (HTTP 429): ждём дольше, чем при обычном сбое.
+        for pause in RETRY_PAUSES:
             time.sleep(pause)
             request = urllib.request.Request(self.url, data=payload, headers=headers, method="POST")
+            started = time.perf_counter()
             try:
                 with urllib.request.urlopen(request, timeout=self.timeout) as response:
-                    return json.loads(response.read().decode("utf-8"))
+                    data = json.loads(response.read().decode("utf-8"))
+                self.last_request_s = time.perf_counter() - started
+                return data
             except urllib.error.HTTPError as exc:
                 last_error = RuntimeError(f"модель ответила HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[:300]}")
                 if exc.code not in (408, 429) and exc.code < 500:

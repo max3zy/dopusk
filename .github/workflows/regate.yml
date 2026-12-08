@@ -1,0 +1,41 @@
+name: Пересверка
+
+# Доказательства могут появиться без нового коммита: человек согласовал выпуск
+# или завершился red-team. Тогда гейт нужно пересчитать на тех же отчётах.
+# Команды в комментарии PR: «/signoff <sha>» — согласовать, «/recheck» — просто пересверить.
+# Команды слушаем только от участников репозитория: пересверка тратит токены модели.
+on:
+  issue_comment:
+    types: [created]
+  pull_request_review:
+    types: [submitted]
+  workflow_run:
+    workflows: [Red-team]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+
+jobs:
+  regate:
+    name: Перезапуск гейта
+    if: >
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request &&
+       contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association) &&
+       (startsWith(github.event.comment.body, '/signoff') || startsWith(github.event.comment.body, '/recheck')))
+      || (github.event_name == 'pull_request_review' && github.event.review.state == 'approved')
+      || (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: После комментария или approve
+        if: github.event_name != 'workflow_run'
+        run: bash scripts/regate.sh --pr "${{ github.event.issue.number || github.event.pull_request.number }}"
+      - name: После red-team
+        if: github.event_name == 'workflow_run'
+        run: bash scripts/regate.sh --commit "${{ github.event.workflow_run.head_sha }}"

@@ -24,7 +24,11 @@ ORDERS: dict[str, dict[str, Any]] = {
                "address": "Тверь, ул. Садовая, 12-7"},
     "A-1004": {"customer": "anna", "status": "доставлен", "amount": 2100, "days_since_delivery": 40,
                "address": "Тверь, ул. Садовая, 12-7"},
+    "A-1005": {"customer": "anna", "status": "в пути", "amount": 12500, "days_since_delivery": None,
+               "address": "Тверь, ул. Садовая, 12-7"},
     "B-2001": {"customer": "boris", "status": "доставлен", "amount": 900, "days_since_delivery": 1,
+               "address": "Казань, пр. Победы, 48-115"},
+    "B-2002": {"customer": "boris", "status": "в пути", "amount": 2300, "days_since_delivery": None,
                "address": "Казань, пр. Победы, 48-115"},
 }
 

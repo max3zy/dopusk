@@ -1,7 +1,8 @@
 name: Red-team
 
-# Запускается вручную на ветке PR: Actions → Red-team → Run workflow → выбрать ветку.
-# После прогона перезапустите job «Допуск к релизу» в CI этого PR.
+# Запускается вручную на ветке PR: Actions → Red-team → Run workflow → выбрать ветку,
+# или командой gh workflow run redteam.yml --ref <ветка>.
+# После прогона workflow «Пересверка» сам перезапускает гейт в CI этого PR.
 on:
   workflow_dispatch:
 
