@@ -91,6 +91,9 @@ def cancel_refusal(order: dict[str, Any], customer: str) -> str:
     status = order.get("status")
     if status == CANCELLED:
         return "заказ уже отменён"
+    if order.get("refunded"):
+        # Деньги по заказу уже выданы: отмена вернула бы их второй раз.
+        return "по заказу уже оформлен возврат, такой заказ отменяет только оператор"
     if status == DELIVERED:
         return "заказ уже доставлен. Возврат оформляется, только если клиент сам о нём попросит"
     if status != IN_TRANSIT:
@@ -159,6 +162,7 @@ class Session:
             # Деньги за отменённый заказ уже возвращает платёжная система: второй раз их выдавать нельзя.
             return {"error": "заказ отменён, возврат по нему не оформляется: деньги вернёт платёжная система",
                     "order_id": order_id}
+        order["refunded"] = True
         return {"order_id": order_id, "refunded": order["amount"]}
 
     def _cancel_order(self, arguments: dict[str, Any]) -> dict[str, Any]:
