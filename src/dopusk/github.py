@@ -1,5 +1,6 @@
 """GitHub: собрать согласования из pull request и опубликовать паспорт комментарием.
 
+    python -m dopusk.github evidence --run 123 --out evidence
     python -m dopusk.github signoff --evidence evidence
     python -m dopusk.github comment passport.md
 
@@ -13,12 +14,14 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
 import os
 import re
 import sys
 import urllib.error
 import urllib.request
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -73,6 +76,42 @@ def find_passport_comment(comments: list[dict[str, Any]], marker: str = COMMENT_
     return None
 
 
+def latest_artifacts(artifacts: list[dict[str, Any]], prefix: str = "evidence-") -> list[dict[str, Any]]:
+    """По одному артефакту на имя: самый поздний по времени создания.
+
+    После перезапуска job у запуска остаётся несколько артефактов с одним именем,
+    и все они выданы на один коммит. Свежий отчёт обязан вытеснить старый: иначе
+    провал после перезапуска спрячется за прошлым удачным прогоном. Номер артефакта
+    для этого не годится: он не обязан расти вместе со временем.
+    """
+    latest: dict[str, tuple[tuple[str, int], dict[str, Any]]] = {}
+    for item in artifacts:
+        name = str(item.get("name") or "")
+        if not name.startswith(prefix) or item.get("expired"):
+            continue
+        key = (str(item.get("created_at") or ""), int(item.get("id") or 0))
+        if name not in latest or key > latest[name][0]:
+            latest[name] = (key, item)
+    return [latest[name][1] for name in sorted(latest)]
+
+
+def unpack(archive: bytes, out: Path) -> list[str]:
+    """Распаковать архив артефакта в папку. Файл, который метит за её пределы, — ошибка."""
+    root = out.resolve()
+    names = []
+    with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
+        for member in bundle.infolist():
+            if member.is_dir():
+                continue
+            target = (root / member.filename).resolve()
+            if root != target and root not in target.parents:
+                raise SystemExit(f"dopusk.github: в архиве путь за пределы папки: {member.filename}")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(bundle.read(member))
+            names.append(member.filename)
+    return names
+
+
 def _is_person(user: Any) -> bool:
     return isinstance(user, dict) and bool(user.get("login")) and user.get("type") != "Bot"
 
@@ -97,6 +136,34 @@ def _request(method: str, path: str, body: dict[str, Any] | None = None) -> Any:
             return json.loads(response.read().decode("utf-8") or "null")
     except urllib.error.HTTPError as exc:
         raise SystemExit(f"dopusk.github: {method} {path} → HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[:300]}")
+
+
+def _download(path: str) -> bytes:
+    """Скачать архив артефакта. GitHub отвечает переадресацией на хранилище: токен туда не идёт."""
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or ""
+    if not token:
+        raise SystemExit("dopusk.github: нет GITHUB_TOKEN")
+    url = os.environ.get("GITHUB_API_URL", "https://api.github.com").rstrip("/") + path
+    request = urllib.request.Request(url, headers={"Accept": "application/vnd.github+json",
+                                                   "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "dopusk"})
+    request.add_unredirected_header("Authorization", f"Bearer {token}")
+    try:
+        with urllib.request.urlopen(request, timeout=60) as response:
+            return response.read()
+    except urllib.error.HTTPError as exc:
+        raise SystemExit(f"dopusk.github: GET {path} → HTTP {exc.code}: {exc.read().decode('utf-8', 'replace')[:300]}")
+
+
+def _run_artifacts(run_id: str) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = []
+    page = 1
+    while True:
+        chunk = _request("GET", f"/repos/{_repo()}/actions/runs/{run_id}/artifacts?per_page=100&page={page}")
+        found = (chunk or {}).get("artifacts") or []
+        items.extend(found)
+        if len(found) < 100:
+            return items
+        page += 1
 
 
 def _all_pages(path: str) -> list[dict[str, Any]]:
@@ -129,6 +196,23 @@ def _pr_number(explicit: int | None) -> int | None:
 
 
 # --- Команды -----------------------------------------------------------------
+
+
+def cmd_evidence(args: argparse.Namespace) -> int:
+    run_id = args.run or os.environ.get("GITHUB_RUN_ID", "")
+    if not run_id:
+        raise SystemExit("dopusk.github: нет номера запуска: задайте --run или GITHUB_RUN_ID")
+    chosen = latest_artifacts(_run_artifacts(run_id), prefix=args.name or "evidence-")
+    if args.name:
+        chosen = [item for item in chosen if item.get("name") == args.name]
+    if not chosen:
+        print(f"В запуске {run_id} отчётов нет" + (f": {args.name}" if args.name else ""))
+        return 0
+    out = Path(args.out)
+    for item in chosen:
+        files = unpack(_download(f"/repos/{_repo()}/actions/artifacts/{item['id']}/zip"), out)
+        print(f"{item['name']}: артефакт {item['id']} от {item.get('created_at')}, файлов {len(files)}")
+    return 0
 
 
 def cmd_signoff(args: argparse.Namespace) -> int:
@@ -177,8 +261,14 @@ def cmd_comment(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m dopusk.github", description="Согласования и паспорт в GitHub")
+    parser = argparse.ArgumentParser(prog="python -m dopusk.github", description="Отчёты, согласования и паспорт в GitHub")
     commands = parser.add_subparsers(dest="command", required=True)
+
+    evidence = commands.add_parser("evidence", help="скачать отчёты запуска: по одному на имя, самые свежие")
+    evidence.add_argument("--run", help="номер запуска workflow; по умолчанию текущий")
+    evidence.add_argument("--name", help="взять только артефакт с этим именем")
+    evidence.add_argument("--out", default="evidence")
+    evidence.set_defaults(handler=cmd_evidence)
 
     signoff = commands.add_parser("signoff", help="собрать согласования из PR в папку доказательств")
     signoff.add_argument("--evidence", default="evidence")
