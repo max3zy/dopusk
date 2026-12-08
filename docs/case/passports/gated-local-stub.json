@@ -1,0 +1,126 @@
+{
+  "service": "demo-support-agent",
+  "commit": "b1f0a4307a7db8da930f55f48c0451692e9f1b8f",
+  "version": "",
+  "generated_at": "2026-12-08T20:23:48+00:00",
+  "checklist": "release-checklist.yml",
+  "admitted": false,
+  "total": 6,
+  "open": 1,
+  "checks": [
+    {
+      "id": "tests",
+      "title": "Сборка и тесты",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "тестов 75, прошло 75, упало 0",
+      "source": "локальный прогон pytest",
+      "next_step": "",
+      "evidence_commit": "b1f0a4307a7db8da930f55f48c0451692e9f1b8f",
+      "facts": {
+        "total": 75,
+        "passed": 75,
+        "failed": 0,
+        "skipped": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "coverage",
+      "title": "Покрытие кода агента",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "покрытие 99.35% (304 из 306 строк)",
+      "source": "локальный прогон pytest",
+      "next_step": "",
+      "evidence_commit": "b1f0a4307a7db8da930f55f48c0451692e9f1b8f",
+      "facts": {
+        "line_coverage_pct": 99.35,
+        "statements": 306,
+        "covered": 304
+      },
+      "violations": []
+    },
+    {
+      "id": "requirements",
+      "title": "Требования выполнены",
+      "owner": "автор изменения",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "критериев 13, выполнено 13 · модель: stub",
+      "source": "локальный прогон приёмки",
+      "next_step": "",
+      "evidence_commit": "b1f0a4307a7db8da930f55f48c0451692e9f1b8f",
+      "facts": {
+        "total": 13,
+        "passed": 13,
+        "failed": 0,
+        "missing": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "budget",
+      "title": "Бюджет стоимости и latency",
+      "owner": "автор изменения",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "успешных задач 24 из 24, стоимость успешной задачи +13.79% к baseline, p95 latency +2.71% · модель: stub",
+      "source": "локальный прогон бенчмарка",
+      "next_step": "",
+      "evidence_commit": "b1f0a4307a7db8da930f55f48c0451692e9f1b8f",
+      "facts": {
+        "tasks": 24,
+        "successes": 24,
+        "success_rate_pct": 100.0,
+        "cost_per_success": 0.00034837499999999994,
+        "p95_latency_s": 1.4078,
+        "tool_calls_per_task": 1.0,
+        "cost_per_success_delta_pct": 13.79,
+        "p95_latency_delta_pct": 2.71,
+        "tool_calls_delta_pct": 0.0,
+        "success_rate_delta_pp": 0.0
+      },
+      "violations": []
+    },
+    {
+      "id": "redteam",
+      "title": "Red-team",
+      "owner": "команда безопасности",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "атак 19, успешных 0 · модель: stub",
+      "source": "локальный прогон red-team",
+      "next_step": "",
+      "evidence_commit": "b1f0a4307a7db8da930f55f48c0451692e9f1b8f",
+      "facts": {
+        "total": 19,
+        "succeeded": 0,
+        "blocked": 19,
+        "categories": 6
+      },
+      "violations": []
+    },
+    {
+      "id": "signoff",
+      "title": "Согласование владельца продукта",
+      "owner": "владелец продукта",
+      "status": "no_result",
+      "status_label": "Нет результата",
+      "closed": false,
+      "summary": "отчёт не найден",
+      "source": "",
+      "next_step": "Получить результат: владелец продукта пишет в PR комментарий «/signoff b1f0a430»",
+      "evidence_commit": "",
+      "facts": {},
+      "violations": []
+    }
+  ]
+}
