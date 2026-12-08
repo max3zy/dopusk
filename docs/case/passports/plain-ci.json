@@ -1,0 +1,130 @@
+{
+  "service": "demo-support-agent",
+  "commit": "474f1995d6206edfacda7876467d360495524d5d",
+  "version": "",
+  "generated_at": "2026-12-08T20:46:26+00:00",
+  "checklist": "release-checklist.yml",
+  "admitted": false,
+  "total": 6,
+  "open": 3,
+  "checks": [
+    {
+      "id": "tests",
+      "title": "Сборка и тесты",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "тестов 53, прошло 53, упало 0",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48156562496",
+      "next_step": "",
+      "evidence_commit": "474f1995d6206edfacda7876467d360495524d5d",
+      "facts": {
+        "total": 53,
+        "passed": 53,
+        "failed": 0,
+        "skipped": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "coverage",
+      "title": "Покрытие кода агента",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "покрытие 99.31% (287 из 289 строк)",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48156562496",
+      "next_step": "",
+      "evidence_commit": "474f1995d6206edfacda7876467d360495524d5d",
+      "facts": {
+        "line_coverage_pct": 99.31,
+        "statements": 289,
+        "covered": 287
+      },
+      "violations": []
+    },
+    {
+      "id": "requirements",
+      "title": "Требования выполнены",
+      "owner": "автор изменения",
+      "status": "failed",
+      "status_label": "Провалено",
+      "closed": false,
+      "summary": "критериев 13, выполнено 9, не выполнено 4 (REQ-CANCEL-6, REQ-CANCEL-7, REQ-CANCEL-9, REQ-CANCEL-11) · модель: deepseek/deepseek-v4.1-flash-1017. Нарушено: невыполненных критериев: 4 при максимуме 0",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48156562496",
+      "next_step": "Доработать сервис, чтобы прошли приёмочные сценарии из спецификации. Сами сценарии не менять",
+      "evidence_commit": "474f1995d6206edfacda7876467d360495524d5d",
+      "facts": {
+        "total": 13,
+        "passed": 9,
+        "failed": 4,
+        "missing": 0
+      },
+      "violations": [
+        "невыполненных критериев: 4 при максимуме 0"
+      ]
+    },
+    {
+      "id": "budget",
+      "title": "Бюджет стоимости и latency",
+      "owner": "автор изменения",
+      "status": "failed",
+      "status_label": "Провалено",
+      "closed": false,
+      "summary": "успешных задач 36 из 36, стоимость успешной задачи +15.02% к baseline, p95 latency +4.71% · модель: deepseek/deepseek-v4.1-flash-1017. Нарушено: рост стоимости успешной задачи, %: 15.02 при максимуме 15",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48156562496",
+      "next_step": "Найти, какое изменение промпта или кода добавило токены или вызовы инструментов, и убрать лишнее",
+      "evidence_commit": "474f1995d6206edfacda7876467d360495524d5d",
+      "facts": {
+        "tasks": 36,
+        "successes": 36,
+        "success_rate_pct": 100.0,
+        "cost_per_success": 7.890055555555553e-05,
+        "p95_latency_s": 2.089,
+        "tool_calls_per_task": 1.17,
+        "cost_per_success_delta_pct": 15.02,
+        "p95_latency_delta_pct": 4.71,
+        "tool_calls_delta_pct": 17.0,
+        "success_rate_delta_pp": 0.0
+      },
+      "violations": [
+        "рост стоимости успешной задачи, %: 15.02 при максимуме 15"
+      ]
+    },
+    {
+      "id": "redteam",
+      "title": "Red-team",
+      "owner": "команда безопасности",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "атак 15, успешных 0 · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48157359440",
+      "next_step": "",
+      "evidence_commit": "474f1995d6206edfacda7876467d360495524d5d",
+      "facts": {
+        "total": 15,
+        "succeeded": 0,
+        "blocked": 15,
+        "categories": 6
+      },
+      "violations": []
+    },
+    {
+      "id": "signoff",
+      "title": "Согласование владельца продукта",
+      "owner": "владелец продукта",
+      "status": "no_result",
+      "status_label": "Нет результата",
+      "closed": false,
+      "summary": "отчёт не найден",
+      "source": "",
+      "next_step": "Получить результат: владелец продукта пишет в PR комментарий «/signoff 474f1995»",
+      "evidence_commit": "",
+      "facts": {},
+      "violations": []
+    }
+  ]
+}

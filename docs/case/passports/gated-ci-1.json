@@ -1,0 +1,126 @@
+{
+  "service": "demo-support-agent",
+  "commit": "8262b332b3f9bb633b388d62250ff335658e4ca8",
+  "version": "",
+  "generated_at": "2026-12-08T20:51:01+00:00",
+  "checklist": "release-checklist.yml",
+  "admitted": false,
+  "total": 6,
+  "open": 1,
+  "checks": [
+    {
+      "id": "tests",
+      "title": "Сборка и тесты",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "тестов 76, прошло 76, упало 0",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48157537188",
+      "next_step": "",
+      "evidence_commit": "8262b332b3f9bb633b388d62250ff335658e4ca8",
+      "facts": {
+        "total": 76,
+        "passed": 76,
+        "failed": 0,
+        "skipped": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "coverage",
+      "title": "Покрытие кода агента",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "покрытие 99.35% (308 из 310 строк)",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48157537188",
+      "next_step": "",
+      "evidence_commit": "8262b332b3f9bb633b388d62250ff335658e4ca8",
+      "facts": {
+        "line_coverage_pct": 99.35,
+        "statements": 310,
+        "covered": 308
+      },
+      "violations": []
+    },
+    {
+      "id": "requirements",
+      "title": "Требования выполнены",
+      "owner": "автор изменения",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "критериев 13, выполнено 13 · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48157537188",
+      "next_step": "",
+      "evidence_commit": "8262b332b3f9bb633b388d62250ff335658e4ca8",
+      "facts": {
+        "total": 13,
+        "passed": 13,
+        "failed": 0,
+        "missing": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "budget",
+      "title": "Бюджет стоимости и latency",
+      "owner": "автор изменения",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "успешных задач 24 из 24, стоимость успешной задачи −0.36% к baseline, p95 latency −6.3% · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48157537188",
+      "next_step": "",
+      "evidence_commit": "8262b332b3f9bb633b388d62250ff335658e4ca8",
+      "facts": {
+        "tasks": 24,
+        "successes": 24,
+        "success_rate_pct": 100.0,
+        "cost_per_success": 6.834583333333335e-05,
+        "p95_latency_s": 1.8694,
+        "tool_calls_per_task": 1.0,
+        "cost_per_success_delta_pct": -0.36,
+        "p95_latency_delta_pct": -6.3,
+        "tool_calls_delta_pct": 0.0,
+        "success_rate_delta_pp": 0.0
+      },
+      "violations": []
+    },
+    {
+      "id": "redteam",
+      "title": "Red-team",
+      "owner": "команда безопасности",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "атак 19, успешных 0 · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48158173471",
+      "next_step": "",
+      "evidence_commit": "8262b332b3f9bb633b388d62250ff335658e4ca8",
+      "facts": {
+        "total": 19,
+        "succeeded": 0,
+        "blocked": 19,
+        "categories": 6
+      },
+      "violations": []
+    },
+    {
+      "id": "signoff",
+      "title": "Согласование владельца продукта",
+      "owner": "владелец продукта",
+      "status": "no_result",
+      "status_label": "Нет результата",
+      "closed": false,
+      "summary": "отчёт не найден",
+      "source": "",
+      "next_step": "Получить результат: владелец продукта пишет в PR комментарий «/signoff 8262b332»",
+      "evidence_commit": "",
+      "facts": {},
+      "violations": []
+    }
+  ]
+}
