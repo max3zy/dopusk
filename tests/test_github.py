@@ -152,6 +152,25 @@ def test_comment_is_created_then_updated(api, tmp_path, capsys):
     capsys.readouterr()
 
 
+def test_review_comment_lives_apart_from_passport(api, tmp_path, capsys):
+    marker = "<!-- dopusk-review -->"
+    review_file = tmp_path / "review.md"
+    review_file.write_text(marker + "\n## Ревью агента", encoding="utf-8")
+    api["comments"] = [comment(COMMENT_MARKER + " паспорт", user=BOT, comment_id=42)]
+
+    github.main(["comment", str(review_file), "--marker", marker])
+    assert api["calls"][-1][0] == "POST"  # паспорт не перезаписан
+
+    api["comments"].append(comment(marker + " старое ревью", user=BOT, comment_id=43))
+    github.main(["comment", str(review_file), "--marker", marker])
+    assert api["calls"][-1][:2] == ("PATCH", "/repos/acme/shop-agent/issues/comments/43")
+
+    # Файл без метки публиковать нельзя: следующий запуск не нашёл бы свой комментарий.
+    with pytest.raises(SystemExit):
+        github.main(["comment", str(review_file)])
+    capsys.readouterr()
+
+
 def test_without_pull_request_nothing_is_collected_or_posted(api, tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("GITHUB_EVENT_PATH")
     assert github.main(["signoff", "--evidence", str(tmp_path / "evidence")]) == 0

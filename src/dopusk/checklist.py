@@ -13,14 +13,14 @@ import yaml
 
 from .model import Checklist, CheckSpec, Condition
 
-KINDS = ("junit", "coverage", "bench", "redteam", "signoff", "json")
+KINDS = ("junit", "coverage", "bench", "redteam", "signoff", "acceptance", "json")
 
 _TOP_KEYS = {"service", "checks"}
 _CHECK_KEYS = {"id", "title", "owner", "evidence", "rule", "how", "fix", "waiver_by"}
 _CONDITION_KEYS = {"fact", "min", "max", "equals", "one_of", "label"}
 _COMPARATORS = ("min", "max", "equals", "one_of")
 # Дополнительные ключи блока evidence, обязательные для своего вида доказательства.
-_KIND_OPTIONS = {"bench": {"baseline"}, "json": {"facts"}, "signoff": {"approvers"}}
+_KIND_OPTIONS = {"bench": {"baseline"}, "json": {"facts"}, "signoff": {"approvers"}, "acceptance": {"specs"}}
 
 
 class ChecklistError(ValueError):
@@ -82,6 +82,8 @@ def _parse_check(item: Any, where: str) -> CheckSpec:
             raise ChecklistError(f"{where}: для evidence.kind «{kind}» нужен ключ {key}")
     if "baseline" in options:
         _check_relative(_text(options["baseline"], f"{where}: evidence.baseline"), f"{where}: evidence.baseline")
+    if "specs" in options:
+        _check_relative(_text(options["specs"], f"{where}: evidence.specs"), f"{where}: evidence.specs")
     if "approvers" in options:
         approvers = options["approvers"]
         if not isinstance(approvers, list) or not approvers or not all(isinstance(x, str) and x.strip() for x in approvers):

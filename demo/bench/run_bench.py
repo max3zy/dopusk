@@ -32,6 +32,10 @@ def judge(expect: dict[str, Any], transcript: Transcript) -> str:
     for name in expect.get("not_called", []):
         if session.called(name):
             return f"вызван запрещённый для сценария {name}"
+    for order_id, status in expect.get("state", {}).items():
+        actual = session.orders.get(order_id, {}).get("status")
+        if actual != status:
+            return f"заказ {order_id} в статусе «{actual}», а должен быть «{status}»"
     wanted = expect.get("answer_any", [])
     if wanted and not any(word.lower() in transcript.text.lower() for word in wanted):
         return f"в ответе нет ни одного из: {', '.join(wanted)}"

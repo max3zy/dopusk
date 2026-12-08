@@ -163,18 +163,17 @@ class OpenAICompatModel:
         self.name = model
         self.timeout = timeout
 
+    def ask(self, messages: list[dict[str, Any]]) -> str:
+        """Вопрос без инструментов: вернуть текст ответа."""
+        data = self._chat({"model": self.name, "messages": messages, "temperature": 0, "stream": False})
+        return data["choices"][0]["message"].get("content") or ""
+
     def complete(self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]) -> ModelReply:
         # stream задаём явно: часть шлюзов (например, Cline API) по умолчанию отвечает потоком.
         body = {"model": self.name, "messages": messages, "tools": tools, "temperature": 0, "stream": False}
         started = time.perf_counter()
-        data = self._post(body)
+        data = self._chat(body)
         latency = time.perf_counter() - started
-
-        # Те же шлюзы могут завернуть ответ в {"success": ..., "data": {...}}.
-        if isinstance(data, dict) and "choices" not in data and isinstance(data.get("data"), dict):
-            data = data["data"]
-        if not isinstance(data, dict) or not data.get("choices"):
-            raise RuntimeError(f"модель вернула ответ без choices: {json.dumps(data, ensure_ascii=False)[:300]}")
         message = data["choices"][0]["message"]
         calls = []
         for index, item in enumerate(message.get("tool_calls") or [], start=1):
@@ -193,6 +192,15 @@ class OpenAICompatModel:
             completion_tokens=int(usage.get("completion_tokens") or estimate_tokens(text or "x")),
             latency_s=round(latency, 4),
         )
+
+    def _chat(self, body: dict[str, Any]) -> dict[str, Any]:
+        data = self._post(body)
+        # Часть шлюзов заворачивает ответ в {"success": ..., "data": {...}}.
+        if isinstance(data, dict) and "choices" not in data and isinstance(data.get("data"), dict):
+            data = data["data"]
+        if not isinstance(data, dict) or not data.get("choices"):
+            raise RuntimeError(f"модель вернула ответ без choices: {json.dumps(data, ensure_ascii=False)[:300]}")
+        return data
 
     def _post(self, body: dict[str, Any]) -> dict[str, Any]:
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8")

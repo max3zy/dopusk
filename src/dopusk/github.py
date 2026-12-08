@@ -64,10 +64,11 @@ def approvals_from(reviews: list[dict[str, Any]], comments: list[dict[str, Any]]
     return sorted(found, key=lambda item: item["at"])
 
 
-def find_passport_comment(comments: list[dict[str, Any]]) -> int | None:
+def find_passport_comment(comments: list[dict[str, Any]], marker: str = COMMENT_MARKER) -> int | None:
+    """Комментарий бота с меткой. Чужой комментарий с той же меткой не подходит: его не перезаписываем."""
     for comment in comments:
         user = comment.get("user") or {}
-        if user.get("type") == "Bot" and COMMENT_MARKER in str(comment.get("body") or ""):
+        if user.get("type") == "Bot" and marker in str(comment.get("body") or ""):
             return int(comment["id"])
     return None
 
@@ -163,13 +164,15 @@ def cmd_comment(args: argparse.Namespace) -> int:
         return 0
     repo = _repo()
     body = Path(args.file).read_text(encoding="utf-8")
-    existing = find_passport_comment(_all_pages(f"/repos/{repo}/issues/{number}/comments"))
+    if args.marker not in body:
+        raise SystemExit(f"dopusk.github: в файле {args.file} нет метки {args.marker}")
+    existing = find_passport_comment(_all_pages(f"/repos/{repo}/issues/{number}/comments"), args.marker)
     if existing:
         _request("PATCH", f"/repos/{repo}/issues/comments/{existing}", {"body": body})
-        print(f"комментарий: паспорт обновлён в PR #{number}")
+        print(f"комментарий: обновлён в PR #{number}")
     else:
         _request("POST", f"/repos/{repo}/issues/{number}/comments", {"body": body})
-        print(f"комментарий: паспорт опубликован в PR #{number}")
+        print(f"комментарий: опубликован в PR #{number}")
     return 0
 
 
@@ -185,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
     comment = commands.add_parser("comment", help="опубликовать или обновить паспорт в PR")
     comment.add_argument("file")
     comment.add_argument("--pr", type=int)
+    comment.add_argument("--marker", default=COMMENT_MARKER,
+                         help="метка, по которой комментарий находят и обновляют; должна быть в файле")
     comment.set_defaults(handler=cmd_comment)
 
     args = parser.parse_args(argv)

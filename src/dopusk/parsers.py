@@ -16,6 +16,7 @@ from typing import Any, Callable
 
 from .evidence import EvidenceError, normalize_commit
 from .rules import fmt
+from .specs import criterion_ids, load_specs
 
 
 @dataclass
@@ -271,6 +272,53 @@ def _parse_signoff(path: Path, options: dict[str, Any], commit: str) -> Parsed:
     )
 
 
+# --- Приёмка требований ------------------------------------------------------
+
+
+def _parse_acceptance(path: Path, options: dict[str, Any], root: Path) -> Parsed:
+    """Отчёт приёмки сверяется со спецификациями в репозитории.
+
+    Критерий, которого нет в отчёте, считается непроверенным: иначе требование
+    можно было бы «закрыть», просто не прогнав его.
+    """
+    data = _read_json(path)
+    items = data.get("criteria") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        raise EvidenceError("в отчёте приёмки нет списка criteria")
+
+    reported: dict[str, bool] = {}
+    for index, item in enumerate(items, start=1):
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not isinstance(item.get("passed"), bool):
+            raise EvidenceError(f"criteria[{index}]: нет id или исхода passed (true/false)")
+        if not _is_count(item.get("runs")) or item["runs"] < 1:
+            raise EvidenceError(f"критерий {item['id']} отмечен в отчёте, но ни разу не прогонялся")
+        if item["id"] in reported:
+            raise EvidenceError(f"критерий {item['id']} встречается в отчёте дважды")
+        reported[item["id"]] = item["passed"]
+
+    required = criterion_ids(load_specs(root / str(options["specs"])))
+    missing = [item for item in required if item not in reported]
+    failed = [item for item in required if reported.get(item) is False]
+    facts = {
+        "total": len(required),
+        "passed": len(required) - len(missing) - len(failed),
+        "failed": len(failed),
+        "missing": len(missing),
+    }
+    if not required:
+        summary = "спецификаций в репозитории нет, проверять нечего"
+    else:
+        summary = f"критериев {facts['total']}, выполнено {facts['passed']}"
+        if failed:
+            summary += f", не выполнено {len(failed)} ({', '.join(failed[:5])})"
+        if missing:
+            summary += f", не проверено {len(missing)} ({', '.join(missing[:5])})"
+    model = _model_name(data)
+    if model:
+        summary += f" · модель: {model}"
+    return Parsed(facts=facts, summary=summary, embedded_commit=_embedded_commit(data))
+
+
 # --- Произвольный JSON -------------------------------------------------------
 
 
@@ -288,6 +336,7 @@ _PARSERS: dict[str, Callable[[Path, dict[str, Any], Path], Parsed]] = {
     "coverage": _parse_coverage,
     "bench": _parse_bench,
     "redteam": _parse_redteam,
+    "acceptance": _parse_acceptance,
     "json": _parse_json,
 }
 

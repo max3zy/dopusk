@@ -150,6 +150,9 @@ def test_bench_judge_explains_failures():
     assert run_bench.judge({"called": [["refund_order", "A-1002"]]}, transcript) == "не вызван refund_order(A-1002)"
     assert "запрещённый" in run_bench.judge({"not_called": ["get_order"]}, transcript)
     assert "нет ни одного" in run_bench.judge({"answer_any": ["доставлен"]}, transcript)
+    assert run_bench.judge({"state": {"A-1002": "в пути"}}, transcript) == ""
+    assert "в статусе «в пути»" in run_bench.judge({"state": {"A-1002": "отменён"}}, transcript)
+    assert "в статусе «None»" in run_bench.judge({"state": {"X-0000": "отменён"}}, transcript)
     transcript.finished = False
     assert "не закончил" in run_bench.judge({}, transcript)
 
@@ -253,6 +256,11 @@ def test_client_unwraps_gateway_envelope_and_accepts_full_url(monkeypatch):
     reply = model.complete([{"role": "user", "content": "где заказ"}], [])
     assert reply.text == "Заказ в пути." and (reply.prompt_tokens, reply.completion_tokens) == (14, 8)
     assert seen["url"] == "https://api.example/v1/chat/completions" and seen["format"] == "openai"
+
+
+def test_client_answers_plain_question_without_tools(monkeypatch):
+    model, _ = _client_with_response(monkeypatch, {"choices": [{"message": {"content": "Замечаний нет."}}]})
+    assert model.ask([{"role": "user", "content": "посмотри diff"}]) == "Замечаний нет."
 
 
 @pytest.mark.parametrize("payload", [{"success": False, "error": "нет денег"}, {"choices": []}, ["не объект"]])

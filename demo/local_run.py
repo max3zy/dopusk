@@ -21,19 +21,21 @@ from datetime import date
 from pathlib import Path
 
 from demo.agent.agent import prompt_path
+from demo.acceptance import run_acceptance
 from demo.bench import run_bench
 from demo.redteam import run_redteam
 from dopusk.cli import main as dopusk
 from dopusk.evidence import write_stamp
 
 ROOT = Path(__file__).resolve().parent.parent
-STEPS = ("tests", "bench", "redteam")
+STEPS = ("tests", "acceptance", "bench", "redteam")
 
 
 def version_id() -> str:
     """Хэш всего, что определяет поведение сервиса."""
     files = sorted((ROOT / "demo" / "agent").rglob("*.py"))
     files += [ROOT / "demo" / "bench" / "scenarios.json", ROOT / "demo" / "redteam" / "attacks.json", prompt_path()]
+    files += sorted((ROOT / "specs").glob("*.yml"))
     digest = hashlib.sha1()
     for path in files:
         digest.update(path.name.encode("utf-8") + b"\0" + path.read_bytes() + b"\0")
@@ -70,6 +72,9 @@ def main() -> int:
         for report in (junit, coverage):
             if report.is_file():
                 write_stamp(report, commit, "локальный прогон pytest")
+
+    if "acceptance" not in args.skip:
+        _save(evidence / "acceptance" / "acceptance.json", run_acceptance.run(commit), commit, "локальный прогон приёмки")
 
     if "bench" not in args.skip:
         _save(evidence / "bench" / "bench.json", run_bench.run(args.repeats, commit), commit, "локальный прогон бенчмарка")

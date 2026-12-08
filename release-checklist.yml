@@ -24,6 +24,17 @@ checks:
     how: job «tests» в workflow CI
     fix: Добавить тесты на непокрытый код
 
+  - id: requirements
+    title: Требования выполнены
+    owner: автор изменения
+    # specs — папка со спецификациями. Критерий, которого нет в отчёте приёмки, считается непроверенным.
+    evidence: {kind: acceptance, path: acceptance/acceptance.json, specs: specs}
+    rule:
+      - {fact: failed, max: 0, label: невыполненных критериев}
+      - {fact: missing, max: 0, label: непроверенных критериев}
+    how: job «acceptance» в workflow CI
+    fix: Доработать сервис, чтобы прошли приёмочные сценарии из спецификации. Сами сценарии не менять
+
   - id: budget
     title: Бюджет стоимости и latency
     owner: автор изменения

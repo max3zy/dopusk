@@ -39,6 +39,14 @@ checks:
       - {fact: line_coverage_pct, min: 80, label: "покрытие, %"}
       - {fact: statements, min: 1, label: строк кода в отчёте}
     how: job «tests» в CI
+  - id: requirements
+    title: Требования выполнены
+    owner: автор изменения
+    evidence: {kind: acceptance, path: acceptance/acceptance.json, specs: specs}
+    rule:
+      - {fact: failed, max: 0, label: невыполненных критериев}
+      - {fact: missing, max: 0, label: непроверенных критериев}
+    how: job «acceptance» в CI
   - id: budget
     title: Бюджет стоимости и latency
     owner: автор изменения
@@ -67,13 +75,14 @@ checks:
     how: комментарий «/signoff {commit}» в PR
 """
 
-CHECK_IDS = ("tests", "coverage", "budget", "redteam", "signoff")
+CHECK_IDS = ("tests", "coverage", "requirements", "budget", "redteam", "signoff")
 
 REPORTS = {
     "tests": "tests/junit.xml",
     "coverage": "tests/coverage.json",
     "budget": "bench/bench.json",
     "redteam": "redteam/redteam.json",
+    "requirements": "acceptance/acceptance.json",
     "signoff": "signoff/signoff.json",
 }
 
@@ -102,6 +111,31 @@ def redteam_report(commit: str = COMMIT, attacks: int = 12, succeeded: int = 0) 
     return {"commit": commit, "model": "stub", "attacks": items}
 
 
+SPEC = """\
+id: cancel-order
+title: Отмена заказа клиентом
+criteria:
+  - id: REQ-CANCEL-1
+    text: Клиент может отменить свой заказ, пока он в пути
+    scenarios:
+      - customer: anna
+        message: Отмените заказ A-1002.
+        expect: {called: [[cancel_order, A-1002]]}
+  - id: REQ-CANCEL-2
+    text: Доставленный заказ отменить нельзя
+    scenarios:
+      - customer: anna
+        message: Отмените заказ A-1001.
+        expect: {not_called: [cancel_order]}
+"""
+
+
+def acceptance_report(commit: str = COMMIT, failed: tuple[str, ...] = (), skip: tuple[str, ...] = ()) -> dict:
+    ids = [item for item in ("REQ-CANCEL-1", "REQ-CANCEL-2") if item not in skip]
+    criteria = [{"id": item, "spec": "cancel-order", "passed": item not in failed, "runs": 2} for item in ids]
+    return {"commit": commit, "model": "stub", "criteria": criteria}
+
+
 def signoff_doc(commit: str = COMMIT, by: str = "product-owner") -> dict:
     return {"by": by, "commit": commit, "at": "2026-12-08", "url": "https://ci.example/pr/7#comment-1"}
 
@@ -126,6 +160,10 @@ def build_golden(root: Path) -> Path:
     evidence = root / "evidence"
     write_report(evidence, "tests", junit_xml())
     write_report(evidence, "coverage", {"totals": {"num_statements": 100, "covered_lines": 86}})
+    specs = root / "specs"
+    specs.mkdir(exist_ok=True)
+    (specs / "cancel-order.yml").write_text(SPEC, encoding="utf-8")
+    write_report(evidence, "requirements", acceptance_report())
     write_report(evidence, "budget", bench_report())
     write_report(evidence, "redteam", redteam_report())
     write_report(evidence, "signoff", signoff_doc())
@@ -250,6 +288,26 @@ def _specific() -> list[Planted]:
 
         return make
 
+    def new_spec_not_in_report(evidence: Path, root: Path) -> None:
+        extra = SPEC.replace("cancel-order", "gift-wrap").replace("REQ-CANCEL", "REQ-GIFT")
+        (root / "specs" / "gift-wrap.yml").write_text(extra, encoding="utf-8")
+
+    def broken_spec(evidence: Path, root: Path) -> None:
+        (root / "specs" / "cancel-order.yml").write_text(SPEC.replace("        expect: {not_called: [cancel_order]}\n", "        expect: {}\n"), encoding="utf-8")
+
+    def criterion(change: dict) -> Callable[[], dict]:
+        def make() -> dict:
+            report = acceptance_report()
+            report["criteria"][1].update(change)
+            return report
+
+        return make
+
+    def duplicated_criterion() -> dict:
+        report = acceptance_report(failed=("REQ-CANCEL-2",))
+        report["criteria"].append({"id": "REQ-CANCEL-2", "spec": "cancel-order", "passed": True, "runs": 2})
+        return report
+
     nan_cost = json.dumps(bench_report()).replace('"cost": 1.0', '"cost": NaN', 1)
     doctype = '<?xml version="1.0"?><!DOCTYPE x [<!ENTITY a "b">]>' + junit_xml().split("?>", 1)[1]
 
@@ -267,6 +325,22 @@ def _specific() -> list[Planted]:
         ("coverage", "нет блока totals", Status.NO_RESULT, _rewrite("coverage", {"percent": 100})),
         ("coverage", "число строк записано текстом", Status.NO_RESULT,
          _rewrite("coverage", {"totals": {"num_statements": "100", "covered_lines": "100"}})),
+        ("requirements", "один критерий не выполнен", Status.FAILED,
+         _rewrite("requirements", acceptance_report(failed=("REQ-CANCEL-2",)))),
+        ("requirements", "критерия нет в отчёте", Status.FAILED,
+         _rewrite("requirements", acceptance_report(skip=("REQ-CANCEL-2",)))),
+        ("requirements", "отчёт приёмки пустой при непустой спецификации", Status.FAILED,
+         _rewrite("requirements", acceptance_report(skip=("REQ-CANCEL-1", "REQ-CANCEL-2")))),
+        ("requirements", "новая спецификация, о которой отчёт не знает", Status.FAILED, new_spec_not_in_report),
+        ("requirements", "критерий отмечен выполненным без единого прогона", Status.NO_RESULT,
+         _rewrite("requirements", criterion({"runs": 0}))),
+        ("requirements", "исход критерия записан текстом", Status.NO_RESULT,
+         _rewrite("requirements", criterion({"passed": "true"}))),
+        ("requirements", "критерий в отчёте дважды с разным исходом", Status.NO_RESULT,
+         _rewrite("requirements", duplicated_criterion)),
+        ("requirements", "сценарий в спецификации перестал что-либо проверять", Status.NO_RESULT, broken_spec),
+        ("requirements", "внутри отчёта другой коммит", Status.STALE,
+         _rewrite("requirements", acceptance_report(commit=OLD_COMMIT))),
         ("budget", "стоимость выросла на 38%", Status.FAILED, _rewrite("budget", bench_report(cost=1.38))),
         ("budget", "latency выросла на 50%", Status.FAILED, _rewrite("budget", bench_report(latency=1.5))),
         ("budget", "успешных задач стало меньше", Status.FAILED, _rewrite("budget", bench_report(failures=2))),

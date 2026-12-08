@@ -32,7 +32,7 @@ def _checklist(**changes):
 
 def test_valid_checklist_loads():
     checklist = parse_checklist(yaml.safe_load(CHECKLIST))
-    assert [check.id for check in checklist.checks] == ["tests", "coverage", "budget", "redteam", "signoff"]
+    assert [check.id for check in checklist.checks] == ["tests", "coverage", "requirements", "budget", "redteam", "signoff"]
 
 
 @pytest.mark.parametrize(
@@ -196,7 +196,7 @@ def test_cli_exit_codes(tmp_path, capsys):
 
     (evidence / "redteam" / "redteam.json").unlink()
     assert _cli(tmp_path) == EXIT_NOT_ADMITTED
-    assert "Вердикт: не допущен. Открыто пунктов: 1 из 5." in capsys.readouterr().out
+    assert "Вердикт: не допущен. Открыто пунктов: 1 из 6." in capsys.readouterr().out
 
 
 def test_cli_refuses_broken_checklist(tmp_path, capsys):
@@ -240,7 +240,7 @@ def test_passport_shows_status_source_owner_and_next_step(tmp_path):
     passport = build_passport(checklist, evidence, COMMIT, version="1.4.2", now=NOW)
 
     markdown = to_markdown(passport)
-    assert "**Вердикт: не допущен.** Открыто пунктов: 1 из 5." in markdown
+    assert "**Вердикт: не допущен.** Открыто пунктов: 1 из 6." in markdown
     assert "| Red-team | ⬜ Нет результата | отчёт не найден | команда безопасности |" in markdown
     assert "Получить результат: workflow «redteam»" in markdown
     assert "[источник](https://ci.example/runs/482)" in markdown

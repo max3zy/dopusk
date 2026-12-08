@@ -78,12 +78,62 @@ jobs:
           name: evidence-bench
           path: evidence/
 
+  acceptance:
+    name: Приёмка требований
+    runs-on: ubuntu-latest
+    env:
+      DEMO_LLM_API_KEY: ${{ secrets.DEMO_LLM_API_KEY }}
+      DEMO_LLM_BASE_URL: ${{ vars.DEMO_LLM_BASE_URL }}
+      DEMO_LLM_MODEL: ${{ vars.DEMO_LLM_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - run: python -m demo.acceptance.run_acceptance --out evidence/acceptance/acceptance.json
+      - run: dopusk stamp evidence/acceptance/acceptance.json --source "$RUN_URL"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: evidence-acceptance
+          path: evidence/
+
+  review:
+    name: Ревью агента
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      DEMO_LLM_API_KEY: ${{ secrets.DEMO_LLM_API_KEY }}
+      DEMO_LLM_BASE_URL: ${{ vars.DEMO_LLM_BASE_URL }}
+      DEMO_LLM_MODEL: ${{ vars.DEMO_LLM_MODEL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e .
+      - run: python -m agents.review --base "origin/${{ github.base_ref }}" --out review.md
+      - name: Ревью в PR
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -s review.md ]; then
+            python -m dopusk.github comment review.md --marker "<!-- dopusk-review -->"
+          fi
+
   release-gate:
     name: Допуск к релизу
-    needs: [tests, bench]
+    needs: [tests, bench, acceptance]
     # Гейт обязан отработать, даже если тесты упали: иначе он не покажет провал.
     if: always()
     runs-on: ubuntu-latest
+    permissions:
+      contents: write  # влить допущенный PR и создать релиз
+      actions: read
+      pull-requests: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -134,3 +184,11 @@ jobs:
           name: release-passport
           path: passport.*
           overwrite: true
+      # До этого шага доходит только допущенная версия: сверка выше завершилась кодом 0.
+      - name: Выпуск допущенной версии
+        if: success() && github.event_name == 'pull_request' && vars.DOPUSK_AUTO_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: bash scripts/release.sh
