@@ -189,6 +189,10 @@ jobs:
           path: passport.*
           overwrite: true
       # До этого шага доходит только допущенная версия: сверка выше завершилась кодом 0.
+      - name: Результаты соседних job
+        if: always()
+        # Видно в журнале и при перезапуске одной этой job: от них зависит шаг выпуска.
+        run: echo "tests=${{ needs.tests.result }} bench=${{ needs.bench.result }} acceptance=${{ needs.acceptance.result }}"
       - name: Выпуск допущенной версии
         # Вердикт уже учёл все пункты; результат соседних job проверяем отдельно, для страховки.
         if: >
