@@ -54,3 +54,27 @@ def test_verdict_is_counted_by_code_from_numbered_remarks():
     assert "<!-- remarks:2 -->" in rendered and "на доработку, замечаний 2" in rendered
     clean = review.render("**Замечания**\n\nЗамечаний нет.", "cheap-model", "c0ffee00", [], [])
     assert "<!-- remarks:0 -->" in clean and "замечаний нет" in clean
+
+
+def test_second_round_shows_developer_answers_and_asks_only_for_new_remarks(tmp_path):
+    (tmp_path / "reviews").mkdir()
+    (tmp_path / "reviews" / "change-address.yml").write_text(
+        "spec: change-address\nanswers:\n  - remark: Заказ уедет целиком\n    decision: declined\n    reason: Смысл просьбы видит только модель\n",
+        encoding="utf-8")
+    changed = ["demo/agent/tools.py", "reviews/change-address.yml", "reviews/gone.yml", "docs/reviews/x.yml"]
+    answers = review.developer_answers(changed, root=tmp_path)
+    assert "### reviews/change-address.yml" in answers and "Смысл просьбы видит только модель" in answers
+    assert "gone" not in answers and "docs/reviews" not in answers
+
+    request = review.build_request("+ строка", [], answers)
+    assert "Ответы разработчика на прошлое ревью" in request and "не повторяй" in request
+    assert request.index("Ответы разработчика") < request.index("## Diff")
+    # Первый круг: ответов нет, и просьбы «писать только новое» в запросе тоже нет.
+    assert "повторный круг" not in review.build_request("+ строка", [], review.developer_answers(["demo/agent/tools.py"], root=tmp_path))
+
+
+def test_second_round_verdict_says_new_remarks():
+    again = review.render("**Замечания**\n\n1. `tools.py` — новая дыра.\n", "cheap-model", "c0ffee00", [], [], second_round=True)
+    assert "<!-- remarks:1 -->" in again and "на доработку, новых замечаний 1" in again
+    clean = review.render("**Замечания**\n\nНовых замечаний нет.\n", "cheap-model", "c0ffee00", [], [], second_round=True)
+    assert "<!-- remarks:0 -->" in clean and "новых замечаний нет" in clean and "их принимает владелец" in clean
