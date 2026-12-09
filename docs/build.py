@@ -48,6 +48,8 @@ def passport(name: str, links: dict[str, str]) -> dict[str, Any]:
         "verdict": verdict,
         "url": links.get(name, ""),
         "notes": raw.get("rule_notes", []),
+        # В паспортах до появления этого поля заметки писались только о подмене правил.
+        "rulesChanged": raw.get("rules_changed", bool(raw.get("rule_notes"))),
         "rows": [
             {"title": check["title"], "status": check["status"], "evidence": check["summary"],
              "next": check["next_step"]}
@@ -110,7 +112,8 @@ def card(config: dict[str, Any]) -> dict[str, Any]:
         text = "\n".join(line for line in text.splitlines() if not line.startswith("<!--")).strip()
         states.append({"label": state["label"], "who": state["who"], "text": text})
     return {"states": states, "issue": config.get("issue", ""), "lead": config.get("lead", ""),
-            "points": config.get("points", []), "note": config.get("note", "")}
+            "points": config.get("points", []), "note": config.get("note", ""),
+            "start": config.get("start", len(states) - 1)}
 
 
 def resolve(value: Any, links: dict[str, str]) -> Any:
