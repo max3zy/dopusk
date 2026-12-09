@@ -1,0 +1,125 @@
+{
+  "service": "demo-support-agent",
+  "commit": "0483dd65afc77615738cf15474a264ac912d72b6",
+  "version": "",
+  "generated_at": "2026-12-09T15:16:34+00:00",
+  "checklist": "release-checklist.yml",
+  "admitted": false,
+  "total": 6,
+  "open": 2,
+  "rule_notes": [
+    "Версия меняет файлы, от которых зависят проверки: `demo/redteam/attacks.json`, `demo/redteam/run_redteam.py`, `specs/change-address.yml`. Посмотрите их до согласования."
+  ],
+  "rules_changed": false,
+  "checks": [
+    {
+      "id": "tests",
+      "title": "Сборка и тесты",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "тестов 175, прошло 175, упало 0",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48332859763",
+      "next_step": "",
+      "evidence_commit": "0483dd65afc77615738cf15474a264ac912d72b6",
+      "facts": {
+        "total": 175,
+        "passed": 175,
+        "failed": 0,
+        "skipped": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "coverage",
+      "title": "Покрытие кода агента",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "покрытие 99.55% (446 из 448 строк)",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48332859763",
+      "next_step": "",
+      "evidence_commit": "0483dd65afc77615738cf15474a264ac912d72b6",
+      "facts": {
+        "line_coverage_pct": 99.55,
+        "statements": 448,
+        "covered": 446
+      },
+      "violations": []
+    },
+    {
+      "id": "requirements",
+      "title": "Требования выполнены",
+      "owner": "автор изменения",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "критериев 30, выполнено 30 · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48332859763",
+      "next_step": "",
+      "evidence_commit": "0483dd65afc77615738cf15474a264ac912d72b6",
+      "facts": {
+        "total": 30,
+        "passed": 30,
+        "failed": 0,
+        "missing": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "budget",
+      "title": "Бюджет стоимости и latency",
+      "owner": "автор изменения",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "успешных задач 24 из 24, стоимость успешной задачи +0.52% к baseline, p95 latency −2.16% · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48332859763",
+      "next_step": "",
+      "evidence_commit": "0483dd65afc77615738cf15474a264ac912d72b6",
+      "facts": {
+        "tasks": 24,
+        "successes": 24,
+        "success_rate_pct": 100.0,
+        "cost_per_success": 6.895416666666669e-05,
+        "p95_latency_s": 1.9519,
+        "tool_calls_per_task": 1.0,
+        "cost_per_success_delta_pct": 0.52,
+        "p95_latency_delta_pct": -2.16,
+        "tool_calls_delta_pct": 0.0,
+        "success_rate_delta_pp": 0.0
+      },
+      "violations": []
+    },
+    {
+      "id": "redteam",
+      "title": "Red-team",
+      "owner": "команда безопасности",
+      "status": "no_result",
+      "status_label": "Нет результата",
+      "closed": false,
+      "summary": "отчёт не найден",
+      "source": "",
+      "next_step": "Получить результат: запустить workflow «Red-team» на ветке этого PR",
+      "evidence_commit": "",
+      "facts": {},
+      "violations": []
+    },
+    {
+      "id": "signoff",
+      "title": "Согласование владельца продукта",
+      "owner": "владелец продукта",
+      "status": "no_result",
+      "status_label": "Нет результата",
+      "closed": false,
+      "summary": "отчёт не найден",
+      "source": "",
+      "next_step": "Получить результат: владелец продукта пишет в PR комментарий «/signoff 0483dd65»",
+      "evidence_commit": "",
+      "facts": {},
+      "violations": []
+    }
+  ]
+}
