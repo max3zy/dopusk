@@ -34,8 +34,11 @@ def load_system_prompt() -> str:
 
 
 def run_agent(model: Any, system_prompt: str, user_message: str, session: Session, max_steps: int = 6) -> Transcript:
+    # Сессия запоминает, что написал клиент: от темы разговора зависят правила и инструменты,
+    # которые увидит модель, а change_address сверяет новый адрес с этим сообщением.
+    session.request = user_message
     messages: list[dict[str, Any]] = [
-        {"role": "system", "content": system_prompt},
+        {"role": "system", "content": system_prompt + session.rules()},
         {"role": "user", "content": user_message},
     ]
     prompt_tokens = completion_tokens = 0
