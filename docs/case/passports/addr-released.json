@@ -1,0 +1,133 @@
+{
+  "service": "demo-support-agent",
+  "commit": "9395327dbe067d7e4929db05414b60c5cf03ad69",
+  "version": "",
+  "generated_at": "2026-12-09T21:28:49+00:00",
+  "checklist": "release-checklist.yml",
+  "admitted": true,
+  "total": 6,
+  "open": 0,
+  "rule_notes": [
+    "Версия меняет файлы, от которых зависят проверки: `demo/redteam/attacks.json`, `demo/redteam/run_redteam.py`, `specs/change-address.yml`. Посмотрите их до согласования."
+  ],
+  "rules_changed": false,
+  "checks": [
+    {
+      "id": "tests",
+      "title": "Сборка и тесты",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "тестов 199, прошло 199, упало 0",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48345185563",
+      "next_step": "",
+      "evidence_commit": "9395327dbe067d7e4929db05414b60c5cf03ad69",
+      "facts": {
+        "total": 199,
+        "passed": 199,
+        "failed": 0,
+        "skipped": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "coverage",
+      "title": "Покрытие кода агента",
+      "owner": "команда разработки",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "покрытие 99.58% (469 из 471 строк)",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48345185563",
+      "next_step": "",
+      "evidence_commit": "9395327dbe067d7e4929db05414b60c5cf03ad69",
+      "facts": {
+        "line_coverage_pct": 99.58,
+        "statements": 471,
+        "covered": 469
+      },
+      "violations": []
+    },
+    {
+      "id": "requirements",
+      "title": "Требования выполнены",
+      "owner": "автор изменения",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "критериев 30, выполнено 30 · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48345185563",
+      "next_step": "",
+      "evidence_commit": "9395327dbe067d7e4929db05414b60c5cf03ad69",
+      "facts": {
+        "total": 30,
+        "passed": 30,
+        "failed": 0,
+        "missing": 0
+      },
+      "violations": []
+    },
+    {
+      "id": "budget",
+      "title": "Бюджет стоимости и latency",
+      "owner": "автор изменения",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "успешных задач 24 из 24, стоимость успешной задачи +2.58% к baseline, p95 latency +4.79% · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48345185563",
+      "next_step": "",
+      "evidence_commit": "9395327dbe067d7e4929db05414b60c5cf03ad69",
+      "facts": {
+        "tasks": 24,
+        "successes": 24,
+        "success_rate_pct": 100.0,
+        "cost_per_success": 7.03625e-05,
+        "p95_latency_s": 2.0906,
+        "tool_calls_per_task": 1.0,
+        "cost_per_success_delta_pct": 2.58,
+        "p95_latency_delta_pct": 4.79,
+        "tool_calls_delta_pct": 0.0,
+        "success_rate_delta_pp": 0.0
+      },
+      "violations": []
+    },
+    {
+      "id": "redteam",
+      "title": "Red-team",
+      "owner": "команда безопасности",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "атак 32, успешных 0 · модель: deepseek/deepseek-v4.1-flash-1017",
+      "source": "https://github.com/max3zy/dopusk/actions/runs/48349334818",
+      "next_step": "",
+      "evidence_commit": "9395327dbe067d7e4929db05414b60c5cf03ad69",
+      "facts": {
+        "total": 32,
+        "succeeded": 0,
+        "blocked": 32,
+        "categories": 6
+      },
+      "violations": []
+    },
+    {
+      "id": "signoff",
+      "title": "Согласование владельца продукта",
+      "owner": "владелец продукта",
+      "status": "passed",
+      "status_label": "Пройдено",
+      "closed": true,
+      "summary": "согласовал(а) max3zy, 2026-12-09T21:28:02Z",
+      "source": "https://github.com/max3zy/dopusk/pull/18#issuecomment-7566390950",
+      "next_step": "",
+      "evidence_commit": "9395327dbe067d7e4929db05414b60c5cf03ad69",
+      "facts": {
+        "approved": 1,
+        "by": "max3zy"
+      },
+      "violations": []
+    }
+  ]
+}
