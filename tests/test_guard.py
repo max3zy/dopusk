@@ -68,6 +68,11 @@ def test_raised_threshold_does_not_take_effect_in_its_own_version(tmp_path, caps
     notes = " ".join(passport["rule_notes"])
     assert "`release-checklist.yml`" in notes and "из ветки main" in notes
     assert f"пункт «{budget['title']}» был бы «пройдено»" in notes and "он «провалено»" in notes
+    assert passport["rules_changed"] is True
+
+    main(["check", "--checklist", str(version / "release-checklist.yml"), "--evidence", str(version / "evidence"),
+          "--commit", COMMIT, "--format", "md", "--rules", str(version / "rules.json")])
+    assert "⚠️ **Версия меняет правила собственной проверки.**" in capsys.readouterr().out
 
 
 def test_pin_restores_pinned_files_and_keeps_new_ones(tmp_path):
@@ -122,7 +127,9 @@ def test_watched_files_are_listed_once_and_only_when_changed(tmp_path, capsys):
     main(["check", "--checklist", str(version / "release-checklist.yml"), "--evidence", str(version / "evidence"),
           "--commit", COMMIT, "--format", "md", "--rules", str(rules), "--changed-files", str(changed)])
     markdown = capsys.readouterr().out
-    assert "Версия меняет правила собственной проверки" in markdown and "> - Версия меняет файлы" in markdown
+    # Файлы рядом с проверками — не подмена правил: громкого заголовка нет, но строка в паспорте есть.
+    assert passport["rules_changed"] is False
+    assert "Версия меняет правила собственной проверки" not in markdown and "> 👀 Версия меняет файлы" in markdown
 
     changed.write_text("service/tools.py\n", encoding="utf-8")
     assert _check(version, capsys, "--changed-files", str(changed))[1]["rule_notes"] == []

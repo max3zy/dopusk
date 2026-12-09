@@ -95,7 +95,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
         waivers=load_waivers(args.waivers) if args.waivers else None,
         now=now,
     )
-    passport.notes = _rule_notes(args, checklist, passport, now)
+    passport.notes, passport.rules_changed = _rule_notes(args, checklist, passport, now)
     if args.out_md:
         _write(args.out_md, to_markdown(passport))
     if args.out_json:
@@ -105,8 +105,12 @@ def _cmd_check(args: argparse.Namespace) -> int:
     return EXIT_ADMITTED if passport.admitted else EXIT_NOT_ADMITTED
 
 
-def _rule_notes(args: argparse.Namespace, checklist, passport, now) -> list[str]:
-    """Что версия меняет в правилах своей проверки. Вердикт уже вынесен по действующим правилам."""
+def _rule_notes(args: argparse.Namespace, checklist, passport, now) -> tuple[list[str], bool]:
+    """Что версия меняет в правилах своей проверки. Вердикт уже вынесен по действующим правилам.
+
+    Второе значение — меняла ли версия сами закреплённые правила. Файлы рядом с ними
+    (новая спецификация, атаки, workflow) идут отдельной, более спокойной строкой.
+    """
     notes: list[str] = []
     replaced: list[str] = []
     if args.rules:
@@ -125,12 +129,14 @@ def _rule_notes(args: argparse.Namespace, checklist, passport, now) -> list[str]
                 notes.append(f"Чеклист этой версии прочитать нельзя: {exc}")
             else:
                 notes += guard.checklist_shift(passport, proposed)
+    # Всё, что набралось до этой строки, — про сами правила. Дальше идут файлы рядом с ними.
+    rules_changed = bool(notes)
     if args.changed_files:
         changed = [line.strip() for line in Path(args.changed_files).read_text(encoding="utf-8").splitlines() if line.strip()]
         note = guard.watched_note(changed, checklist.watched, skip=replaced)
         if note:
             notes.append(note)
-    return notes
+    return notes, rules_changed
 
 
 def _cmd_pin(args: argparse.Namespace) -> int:
