@@ -78,3 +78,28 @@ def test_second_round_verdict_says_new_remarks():
     assert "<!-- remarks:1 -->" in again and "на доработку, новых замечаний 1" in again
     clean = review.render("**Замечания**\n\nНовых замечаний нет.\n", "cheap-model", "c0ffee00", [], [], second_round=True)
     assert "<!-- remarks:0 -->" in clean and "новых замечаний нет" in clean and "их принимает владелец" in clean
+
+
+def test_repeat_round_reviews_only_the_fixes(tmp_path):
+    (tmp_path / "reviews").mkdir()
+    (tmp_path / "reviews" / "change-address.yml").write_text(
+        "spec: change-address\nreviewed: 0483dd65\nanswers:\n  - remark: Заказ уедет целиком\n    decision: fixed\n    commit: c64c4f8\n",
+        encoding="utf-8")
+    changed = ["demo/agent/tools.py", "reviews/change-address.yml"]
+    assert review.reviewed_commit(changed, root=tmp_path) == "0483dd65"
+    assert review.reviewed_commit(["demo/agent/tools.py"], root=tmp_path) == ""
+
+    answers = review.developer_answers(changed, root=tmp_path)
+    request = review.build_request("+ правка", [], answers, "0483dd65afc7")
+    assert "только правки после версии 0483dd65" in request and "к нему не возвращайся" in request
+    assert "Проверка ответов" in request
+    # Версии прошлого ревью в истории нет — показываем весь diff и не обещаем, что это только правки.
+    whole = review.build_request("+ весь diff", [], answers, "")
+    assert "## Diff\n" in whole and "только правки" not in whole and "не повторяй" in whole
+    # Без ответов разработчика поле since ничего не меняет: это первый круг.
+    assert "только правки" not in review.build_request("+ строка", [], "", "0483dd65")
+
+
+def test_increment_is_empty_for_unknown_commit():
+    assert review.increment("") == ""
+    assert review.increment("0000000000000000000000000000000000000000") == ""
