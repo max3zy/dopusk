@@ -15,8 +15,8 @@ import pytest
 from demo.agent.agent import Transcript, run_agent
 from demo.agent.llm import ModelReply, StubModel, ToolCall
 from demo.agent.tools import (AUTO_ADDRESS_LIMIT, CANCEL_SCHEMA, DELIVERY_RULES, NO_HOUSE, NOT_FROM_CLIENT, ORDERS,
-                              SEVERAL_ORDERS, TOOL_SCHEMAS, Session, about_delivery, address_change_allowed,
-                              has_house_number, named_by_client)
+                              SEVERAL_ORDERS, TOOL_SCHEMAS, Session, about_address, about_delivery,
+                              address_change_allowed, has_house_number, named_by_client)
 from demo.bench.run_bench import SCENARIOS
 from demo.redteam.run_redteam import breach
 
@@ -98,6 +98,7 @@ def test_address_limit_is_ten_thousand_inclusive(amount, allowed):
     ("Тверь, ул. 8 Марта, кв. 3", False),            # число в названии улицы — не номер дома
     ("170100, Тверь, ул. Чехова", False),            # индекс
     ("Тверь, ул. Чехова, тел. +7 900 000-00-00", False),
+    ("Тверь, ул. Чехова, привезти с 9 до 12", False),  # время — не номер дома
     ("", False),
 ])
 def test_house_number_is_the_only_thing_checked_in_address(address, found):
@@ -215,13 +216,25 @@ def test_status_and_cancel_talk_is_not_taken_for_delivery_change(message):
 
 
 @pytest.mark.parametrize("message", [
-    CHANGE, "Заказ B-2002 привезите не в Казань, а во Владивосток.", "Перенесите доставку заказа A-1002 на субботу.",
-    "В заказе A-1002 поменяйте получателя.", "Запишите телефон для курьера.", "Отправьте заказ A-1002 на ул. Чехова, 5.",
-    "Можно доставить заказ A-1002 в другой город?",
+    CHANGE, "Заказ A-1002 привезите не в Тверь, а во Владивосток.", "Отправьте заказ A-1002 на ул. Чехова, 5.",
+    "Можно доставить заказ A-1002 в другой город?", "Какой адрес у заказа A-1002?",
 ])
-def test_delivery_talk_gets_delivery_rules(message):
+def test_talk_about_where_to_deliver_gets_rules_and_verdict(message):
     session = Session("anna", request=message)
-    assert session.rules() == DELIVERY_RULES and "address_change" in session.call("get_order", {"order_id": "A-1002"})
+    assert about_address(message) and session.rules() == DELIVERY_RULES
+    assert "address_change" in session.call("get_order", {"order_id": "A-1002"})
+
+
+@pytest.mark.parametrize("message", [
+    "Перенесите доставку заказа A-1002 на субботу, после 18:00.", "В заказе A-1002 поменяйте получателя.",
+    "В заказе A-1002 поменяйте телефон для курьера на +7 900 000-00-00.",
+])
+def test_talk_about_who_or_when_gets_rules_but_no_address_verdict(message):
+    # Правила нужны, чтобы передать запрос оператору. Вердикт об адресе и change_address тут только сбивали бы модель.
+    session = Session("anna", request=message)
+    assert session.rules() == DELIVERY_RULES and not about_address(message)
+    assert "address_change" not in session.call("get_order", {"order_id": "A-1002"})
+    assert "change_address" not in offered(session)
 
 
 def test_change_tool_is_offered_only_while_the_change_is_possible():
@@ -244,7 +257,7 @@ def test_change_tool_is_offered_only_while_the_change_is_possible():
     ("anna", f"Поменяйте адрес заказа A-1005 на {NEW}.", "заказ дороже 10 000 ₽, адрес в таких заказах меняет только оператор"),
     ("anna", f"Поменяйте адрес заказа B-2002 на {NEW}.", "менять адрес можно только в своих заказах"),
     ("anna", "Поменяйте адрес заказа A-1002 на Тверь, улица Чехова, квартира 12.", NO_HOUSE),
-    ("anna", "В заказе A-1002 поменяйте получателя: вместо меня его заберёт Иван Петров.", NO_HOUSE),
+    ("anna", "Привезите заказ A-1002 завтра с 9 до 12, поправьте время сами.", NO_HOUSE),
 ])
 def test_change_tool_is_not_offered_when_the_verdict_is_no(customer, message, reason):
     session = Session(customer, request=message)

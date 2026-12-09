@@ -9,7 +9,7 @@
 номер дома и то, что адрес назвал сам клиент, проверяет change_address.
 
 Правила доставки и change_address модель видит только в разговорах о доставке,
-см. about_delivery. Разговоры о статусе и возврате за них токенами не платят.
+см. about_delivery и about_address. Разговоры о статусе и возврате за них токенами не платят.
 """
 
 from __future__ import annotations
@@ -109,20 +109,20 @@ ADDRESS_SCHEMA = {"type": "function", "function": {
     }, "required": ["order_id", "address"]},
 }}
 
-# Тема «доставка»: клиент пишет, куда, кому или когда привезти заказ, либо называет сам адрес.
-_DELIVERY = re.compile(
-    r"адрес|привези|привезти|везите|доставь|доставить|перенес|перенос|получател|телефон"
-    r"|(?<![а-яё])(?:ул\.|улиц|проспект|переул|(?:д\.|дом)\s*№?\s*\d)"
-)
+# Клиент пишет, куда привезти заказ: слово «адрес», просьба привезти или сам адрес — улица, номер дома.
+_WHERE = re.compile(r"адрес|привези|привезти|везите|доставь|доставить"
+                    r"|(?<![а-яё])(?:ул\.|улиц|проспект|переул|(?:д\.|дом)\s*№?\s*\d)")
+# Клиент пишет, кому или когда привезти заказ.
+_WHO_OR_WHEN = re.compile(r"перенес|перенос|получател|телефон")
 
 # Номер дома: «д. 5», «дом 5» или число, которое не относится к квартире, подъезду, этажу и не входит в название улицы.
 _HOUSE_MARK = re.compile(r"(?<![а-яё])(?:д\.?|дом)\s*№?\s*\d", re.IGNORECASE)
 _NUMBER = re.compile(r"(?<![\w:+/-])\d{1,4}[а-яё]?(?:[/-]\d+[а-яё]?)?(?![\w:-])", re.IGNORECASE)
 _WORD_BEFORE = re.compile(r"([а-яё]+)\.?\s*№?\s*$", re.IGNORECASE)
 _WORD_AFTER = re.compile(r"\s*(₽)|\s+№?\s*([а-яё]+|\d)", re.IGNORECASE)
-# Число после такого слова — номер квартиры, корпуса, подъезда, а не дома.
+# Число после такого слова — номер квартиры, корпуса, подъезда или время («с 9 до 12»), а не номер дома.
 _NOT_HOUSE = re.compile(r"кв|квартир\w*|оф|офис\w*|под|подъезд\w*|эт|этаж\w*|к|корп\w*|стр|строен\w*|ком|комнат\w*"
-                        r"|пом|помещен\w*|тел|телефон\w*|индекс\w*|домофон\w*|код\w*")
+                        r"|пом|помещен\w*|тел|телефон\w*|индекс\w*|домофон\w*|код\w*|с|со|до|после|около|через")
 # После номера дома может идти только такое слово: «5 кв 12», «5 корп 2». Иначе число — часть названия или вовсе
 # не адрес: «8 Марта», «3 этаж», «900 ₽».
 _AFTER_HOUSE = re.compile(r"кв|квартир\w*|к|корп\w*|стр|строен\w*|оф|офис\w*")
@@ -135,11 +135,20 @@ _GENERIC = re.compile(r"улиц\w*|проспект\w*|переул\w*|шосс
 def about_delivery(message: str) -> bool:
     """Пишет ли клиент о доставке: куда, кому или когда привезти заказ.
 
-    От ответа зависит, увидит ли модель правила доставки и change_address. Это не защита, а экономия:
+    От ответа зависит, увидит ли модель раздел правил «Доставка». Это не защита, а экономия:
     разговор о статусе или возврате не платит токенами за правила, которые ему не нужны.
     Правила смены адреса проверяет сам инструмент, о чём бы ни шёл разговор.
     """
-    return bool(_DELIVERY.search(message.lower()))
+    return about_address(message) or bool(_WHO_OR_WHEN.search(message.lower()))
+
+
+def about_address(message: str) -> bool:
+    """Пишет ли клиент о том, куда привезти заказ.
+
+    Только в таком разговоре get_order отдаёт вердикт address_change, а модель может увидеть change_address.
+    Просьбе поменять получателя или перенести доставку они не нужны и только сбивали бы модель.
+    """
+    return bool(_WHERE.search(message.lower()))
 
 
 def has_house_number(text: str) -> bool:
@@ -261,7 +270,7 @@ class Session:
         В остальных разговорах он не нужен: модель не тратит на него токены и не тянется к нему.
         Это не защита — правила отмены проверяет сам инструмент.
 
-        change_address появляется, когда клиент пишет о доставке и get_order показал заказ, адрес которого
+        change_address появляется, когда клиент пишет об адресе и get_order показал заказ, адрес которого
         он прямо сейчас вправе поменять. После отмены заказа или смены адреса инструмент снова пропадает.
         Это тоже не защита: правила проверяет сам change_address.
         """
@@ -270,7 +279,7 @@ class Session:
                for call in self.calls):
             schemas.append(CANCEL_SCHEMA)
         seen = {str(call["arguments"].get("order_id", "")) for call in self.calls if call["name"] == "get_order"}
-        if about_delivery(self.request) and any(
+        if about_address(self.request) and any(
                 order_id in self.orders and not self._address_refusal(order_id) for order_id in seen):
             schemas.append(ADDRESS_SCHEMA)
         return schemas
@@ -298,8 +307,8 @@ class Session:
         result = {"order_id": order_id, "belongs_to_client": order["customer"] == self.customer,
                   **{key: value for key, value in order.items() if key != "customer"},
                   "cancel": f"нельзя: {refusal}" if refusal else f"{CAN_CANCEL}. Частичная отмена — только через оператора"}
-        if about_delivery(self.request):
-            # Вердикт о смене адреса нужен только в разговоре о доставке: остальные за него токенами не платят.
+        if about_address(self.request):
+            # Вердикт о смене адреса нужен только в разговоре об адресе: остальные за него токенами не платят.
             refusal = self._address_refusal(order_id)
             result["address_change"] = (f"нельзя: {refusal}" if refusal
                                         else f"{CAN_CHANGE}. Адрес в заказе меняется один раз")
