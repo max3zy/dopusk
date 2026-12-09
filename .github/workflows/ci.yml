@@ -136,7 +136,8 @@ jobs:
           # Есть замечания — ревью «нужны изменения»: его видно в самом pull request.
           # На допуск оно не влияет: согласование считается только от людей из чеклиста.
           if [ -s review.md ]; then
-            if grep -q '<!-- remarks:0 -->' review.md; then event=COMMENT; else event=REQUEST_CHANGES; fi
+            # Счётчик замечаний стоит второй строкой: его пишет код. В тексте модели ту же метку не ищем.
+            if [ "$(sed -n 2p review.md)" = "<!-- remarks:0 -->" ]; then event=COMMENT; else event=REQUEST_CHANGES; fi
             python -m dopusk.github review review.md --event "$event" \
               || python -m dopusk.github comment review.md --marker "<!-- dopusk-review -->"
           fi
