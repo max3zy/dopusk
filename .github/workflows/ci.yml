@@ -104,7 +104,9 @@ jobs:
           ref: ${{ env.TRUSTED_REF }}
           path: .trusted
       - name: Принятые спецификации берутся из защищённой ветки
-        run: dopusk pin --from .trusted --label "$TRUSTED_REF" --out rules.json
+        # Закрепляет код из защищённой ветки, а не пакет этой версии:
+        # иначе версия могла бы переписать закрепление и прогнать приёмку по своим сценариям.
+        run: PYTHONPATH=.trusted/src python -m dopusk.cli pin --from .trusted --label "$TRUSTED_REF" --out rules.json
       - run: python -m demo.acceptance.run_acceptance --out evidence/acceptance/acceptance.json
       - run: dopusk stamp evidence/acceptance/acceptance.json --source "$RUN_URL"
       - uses: actions/upload-artifact@v4
