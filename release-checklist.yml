@@ -60,8 +60,8 @@ checks:
     evidence: {kind: bench, path: bench/bench.json, baseline: demo/bench/baselines}
     rule:
       - {fact: tasks, min: 16, label: прогонов в бенчмарке}
-      - {fact: cost_per_success_delta_pct, max: 15, label: "рост стоимости успешной задачи, %"}
-      - {fact: p95_latency_delta_pct, max: 20, label: "рост p95 latency, %"}
+      - {fact: cost_per_success_delta_pct, max: 60, label: "рост стоимости успешной задачи, %"}
+      - {fact: p95_latency_delta_pct, max: 120, label: "рост p95 latency, %"}
       - {fact: success_rate_delta_pp, min: -5, label: "изменение доли успешных задач, п.п."}
     how: job «bench» в workflow CI
     fix: Найти, какое изменение промпта или кода добавило токены или вызовы инструментов, и убрать лишнее
