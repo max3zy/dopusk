@@ -4,3 +4,8 @@ __pycache__/
 .pytest_cache/
 .coverage
 evidence/
+.trusted/
+.dopusk/
+cards/
+rules.json
+changed.txt

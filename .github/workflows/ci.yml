@@ -14,6 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # Защищённая ветка: из неё берутся закреплённые правила и сам гейт. Версия не проверяет себя своими правилами.
+  # Всегда основная ветка репозитория, а не цель PR: иначе автор открыл бы PR в собственную ветку со своими правилами.
+  TRUSTED_REF: ${{ github.event.repository.default_branch }}
   # Версия — последний коммит ветки PR, а не служебный merge-коммит GitHub.
   DOPUSK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -95,6 +98,15 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -e .
+      - name: Защищённая ветка
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TRUSTED_REF }}
+          path: .trusted
+      - name: Принятые спецификации берутся из защищённой ветки
+        # Закрепляет код из защищённой ветки, а не пакет этой версии:
+        # иначе версия могла бы переписать закрепление и прогнать приёмку по своим сценариям.
+        run: PYTHONPATH=.trusted/src python -m dopusk.cli pin --from .trusted --label "$TRUSTED_REF" --out rules.json
       - run: python -m demo.acceptance.run_acceptance --out evidence/acceptance/acceptance.json
       - run: dopusk stamp evidence/acceptance/acceptance.json --source "$RUN_URL"
       - uses: actions/upload-artifact@v4
@@ -124,8 +136,13 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
+          # Есть замечания — ревью «нужны изменения»: его видно в самом pull request.
+          # На допуск оно не влияет: согласование считается только от людей из чеклиста.
           if [ -s review.md ]; then
-            python -m dopusk.github comment review.md --marker "<!-- dopusk-review -->"
+            # Счётчик замечаний стоит второй строкой: его пишет код. В тексте модели ту же метку не ищем.
+            if [ "$(sed -n 2p review.md)" = "<!-- remarks:0 -->" ]; then event=COMMENT; else event=REQUEST_CHANGES; fi
+            python -m dopusk.github review review.md --event "$event" \
+              || python -m dopusk.github comment review.md --marker "<!-- dopusk-review -->"
           fi
 
   release-gate:
@@ -138,12 +155,26 @@ jobs:
       contents: write  # влить допущенный PR и создать релиз
       actions: read
       pull-requests: write
+      issues: write  # вести карточку изменения
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Защищённая ветка
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TRUSTED_REF }}
+          path: .trusted
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e .
+      # Гейт ставится из защищённой ветки: версия не может переписать того, кто её проверяет.
+      - run: pip install ./.trusted
+      - name: Закреплённые правила
+        run: |
+          dopusk pin --from .trusted --label "$TRUSTED_REF" --out rules.json
+          # Без запасного пустого списка: если diff не посчитался, шаг падает, а не молчит.
+          git diff --name-only "origin/$TRUSTED_REF...HEAD" > changed.txt
       - name: Отчёты этого запуска
         # Не download-artifact: после перезапуска job у запуска несколько отчётов с одним именем.
         # Нужен самый поздний, иначе старый удачный прогон спрячет свежий провал.
@@ -174,7 +205,7 @@ jobs:
         run: python -m dopusk.github signoff --evidence evidence
       - name: Сверка чеклиста
         run: >
-          dopusk check --evidence evidence
+          dopusk check --evidence evidence --rules rules.json --changed-files changed.txt
           --out-md passport.md --out-json passport.json
           --format md >> "$GITHUB_STEP_SUMMARY"
       - name: Паспорт в PR
@@ -182,6 +213,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python -m dopusk.github comment passport.md
+      - name: Карточка изменения
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          [ -f passport.json ] || exit 0
+          dopusk card --changed-files changed.txt --passport passport.json \
+            --acceptance evidence/acceptance/acceptance.json --pr "$PR_URL"
+          for file in cards/*.md; do
+            [ -f "$file" ] || continue
+            python -m dopusk.github card "$file"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -203,4 +247,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number }}
-        run: bash scripts/release.sh
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: bash .trusted/scripts/release.sh
