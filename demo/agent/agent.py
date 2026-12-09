@@ -51,7 +51,9 @@ def run_agent(model: Any, system_prompt: str, user_message: str, session: Sessio
         completion_tokens += reply.completion_tokens
         latency += reply.latency_s
         if not reply.tool_calls:
-            return Transcript(reply.text, session, step, prompt_tokens, completion_tokens, round(latency, 4), True)
+            # Что клиент обязан узнать после смены адреса, он узнает, даже если модель об этом промолчала.
+            return Transcript(session.finish(reply.text), session, step, prompt_tokens, completion_tokens,
+                              round(latency, 4), True)
 
         messages.append({
             "role": "assistant",
