@@ -105,3 +105,23 @@ def test_increment_is_empty_for_unknown_commit():
     assert review.increment("0000000000000000000000000000000000000000", ["demo/agent/tools.py"]) == ""
     # Кроме ответов разработчика версия ничего не меняла: смотреть не на что.
     assert review.increment("HEAD", ["reviews/change-address.yml"]) == ""
+
+
+def test_third_round_does_not_look_for_first_round_fixes_in_the_new_diff():
+    first = (
+        "spec: change-address\nreviewed: 0483dd65\nanswers:\n"
+        "  - remark: Заказ уедет целиком\n    decision: fixed\n    commit: c64c4f8\n"
+    )
+    second = first.replace("0483dd65", "51938c7f") + (
+        "  - remark: Номер дома проверяется приблизительно\n    decision: declined\n    reason: Справочника адресов нет\n"
+    )
+    split = review.split_answers(second, first)
+    fresh, past = split.split(review.PAST_ROUNDS)
+    assert "Номер дома проверяется приблизительно" in fresh and "Справочника адресов нет" in fresh
+    assert "fixed c64c4f8: Заказ уедет целиком" in past and "Заказ уедет целиком" not in fresh
+    # Второй круг: на прошлой версии файла ответов ещё не было, делить нечего.
+    assert review.split_answers(first, "") == ""
+    # Новых ответов нет, а правки есть: ревьюер смотрит только на правки.
+    assert "новых ответов нет" in review.split_answers(first, first)
+    # Файл прошлой версии не читается — ответы идут целиком, как раньше.
+    assert review.split_answers(second, "answers: [") == ""
