@@ -55,6 +55,26 @@ SECOND_ROUND = (
     "В раздел «Замечания» пиши только новое, то, чего в ответах нет. "
     "Если нового нет, напиши в этом разделе одну строку без номера: «Новых замечаний нет»."
 )
+# Повторный круг у людей — это взгляд на правки, а не новое ревью всего pull request.
+# Иначе модель каждый раз находит пять новых придирок к старому коду, и цикл не сходится.
+INCREMENT = (
+    "Ниже не весь pull request, а только правки, сделанные после прошлого ревью. Код, который с тех пор "
+    "не менялся, ты уже смотрел: к нему не возвращайся. Замечание — это либо ответ «fixed», которого в правках нет, "
+    "либо новая ошибка, которую внесли сами правки. Разделы «Что изменилось» и «Требования» не пиши. "
+    "Вместо них раздел **Проверка ответов**: по строке на каждый ответ разработчика — подтверждаю по правкам, "
+    "не вижу правки или «оставлено, решает владелец»."
+)
+
+
+def reviewed_commit(changed: list[str], root: Path = ROOT) -> str:
+    """Версия, на замечания к которой отвечал разработчик: поле reviewed в его ответах."""
+    for name in sorted(changed):
+        path = root / name
+        if fnmatch.fnmatch(name, "reviews/*.yml") and path.is_file():
+            found = re.search(r"(?m)^reviewed:\s*['\"]?([0-9a-fA-F]{7,40})\b", path.read_text(encoding="utf-8"))
+            if found:
+                return found.group(1)
+    return ""
 
 
 def developer_answers(changed: list[str], root: Path = ROOT) -> str:
@@ -67,7 +87,7 @@ def developer_answers(changed: list[str], root: Path = ROOT) -> str:
     return "\n\n".join(texts)
 
 
-def build_request(diff: str, specs: list[dict], answers: str = "") -> str:
+def build_request(diff: str, specs: list[dict], answers: str = "", since: str = "") -> str:
     lines = ["## Требования из specs/"]
     for spec in specs:
         lines.append(f"### {spec['title']}")
@@ -77,10 +97,13 @@ def build_request(diff: str, specs: list[dict], answers: str = "") -> str:
     if answers:
         # Без этого ревьюер на каждом круге повторяет то, что разработчик уже разобрал, и цикл не сходится.
         lines += ["", "## Ответы разработчика на прошлое ревью", answers, "", SECOND_ROUND]
+        if since:
+            lines += ["", INCREMENT]
     cut = diff[:DIFF_LIMIT]
     if len(diff) > DIFF_LIMIT:
         cut += "\n… diff обрезан, дальше не показан …"
-    return "\n".join(lines) + "\n\n## Diff\n```diff\n" + cut + "\n```"
+    title = f"## Diff: только правки после версии {since[:8]}" if answers and since else "## Diff"
+    return "\n".join(lines) + f"\n\n{title}\n```diff\n" + cut + "\n```"
 
 
 def remark_count(text: str) -> int:
@@ -118,6 +141,16 @@ def _git(*args: str) -> str:
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
+def increment(since: str) -> str:
+    """Правки после прошлого ревью без самих ответов. Пусто, если той версии в истории нет или правок не было."""
+    if not since:
+        return ""
+    known = subprocess.run(["git", "merge-base", "--is-ancestor", since, "HEAD"], cwd=ROOT, capture_output=True)
+    if known.returncode != 0:
+        return ""
+    return _git("diff", "--no-color", f"{since}..HEAD", "--", ".", ":(exclude)reviews")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base", default="origin/main", help="с чем сравнивать ветку")
@@ -137,8 +170,14 @@ def main() -> int:
         return 0
     system = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
     answers = developer_answers(changed)
-    answer = model.ask([{"role": "system", "content": system},
-                        {"role": "user", "content": build_request(diff, load_specs(ROOT / "specs"), answers)}])
+    since = reviewed_commit(changed) if answers else ""
+    fixes = increment(since)
+    if fixes.strip():
+        diff = fixes
+    else:
+        since = ""
+    request = build_request(diff, load_specs(ROOT / "specs"), answers, since)
+    answer = model.ask([{"role": "system", "content": system}, {"role": "user", "content": request}])
     commit = args.commit or _git("rev-parse", "HEAD").strip()
     Path(args.out).write_text(render(answer, model.name, commit, gate_files(changed), removed_tests(diff),
                                      second_round=bool(answers)), encoding="utf-8")
