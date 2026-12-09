@@ -15,7 +15,7 @@ from .model import Checklist, CheckSpec, Condition
 
 KINDS = ("junit", "coverage", "bench", "redteam", "signoff", "acceptance", "json")
 
-_TOP_KEYS = {"service", "checks"}
+_TOP_KEYS = {"service", "checks", "pinned", "watched"}
 _CHECK_KEYS = {"id", "title", "owner", "evidence", "rule", "how", "fix", "waiver_by"}
 _CONDITION_KEYS = {"fact", "min", "max", "equals", "one_of", "label"}
 _COMPARATORS = ("min", "max", "equals", "one_of")
@@ -56,7 +56,18 @@ def parse_checklist(raw: Any, source_path: str = "") -> Checklist:
             raise ChecklistError(f"id проверки повторяется: {spec.id}")
         seen.add(spec.id)
         checks.append(spec)
-    return Checklist(service=service, checks=tuple(checks), source_path=source_path)
+    return Checklist(service=service, checks=tuple(checks), source_path=source_path,
+                     pinned=_patterns(raw.get("pinned"), "pinned"), watched=_patterns(raw.get("watched"), "watched"))
+
+
+def _patterns(value: Any, where: str) -> tuple[str, ...]:
+    if value is None:
+        return ()
+    if not isinstance(value, list) or not all(isinstance(item, str) and item.strip() for item in value):
+        raise ChecklistError(f"{where}: нужен список шаблонов путей")
+    for item in value:
+        _check_relative(item, where)
+    return tuple(item.strip() for item in value)
 
 
 def _parse_check(item: Any, where: str) -> CheckSpec:

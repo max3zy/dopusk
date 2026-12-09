@@ -3,6 +3,8 @@
     python -m dopusk.github evidence --run 123 --out evidence
     python -m dopusk.github signoff --evidence evidence
     python -m dopusk.github comment passport.md
+    python -m dopusk.github review review.md --event REQUEST_CHANGES
+    python -m dopusk.github card cards/cancel-order.md
 
 Окружение: GITHUB_TOKEN, GITHUB_REPOSITORY, DOPUSK_COMMIT (коммит версии).
 Номер PR берётся из --pr или из события, которое запустило workflow.
@@ -25,6 +27,7 @@ import zipfile
 from pathlib import Path
 from typing import Any
 
+from .card import MARKER_RE
 from .evidence import normalize_commit, write_stamp
 from .render import COMMENT_MARKER
 
@@ -170,7 +173,7 @@ def _all_pages(path: str) -> list[dict[str, Any]]:
     items: list[dict[str, Any]] = []
     page = 1
     while True:
-        chunk = _request("GET", f"{path}?per_page=100&page={page}")
+        chunk = _request("GET", f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
         items.extend(chunk)
         if len(chunk) < 100:
             return items
@@ -260,6 +263,55 @@ def cmd_comment(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_review(args: argparse.Namespace) -> int:
+    """Ревью агента как настоящее ревью pull request: «нужны изменения» видно в самом GitHub.
+
+    Прошлые ревью бота снимаются: действует одно, к последней версии. На допуск это не влияет,
+    согласование считается только от людей из списка approvers.
+    """
+    number = _pr_number(args.pr)
+    if number is None:
+        print("Запуск не из pull request: ревью не публикую.")
+        return 0
+    body = Path(args.file).read_text(encoding="utf-8")
+    base = f"/repos/{_repo()}/pulls/{number}/reviews"
+    for review in _all_pages(base):
+        if (review.get("user") or {}).get("type") == "Bot" and args.marker in (review.get("body") or "") \
+                and review.get("state") == "CHANGES_REQUESTED":
+            _request("PUT", f"{base}/{review['id']}/dismissals",
+                     {"message": "Заменено ревью следующей версии.", "event": "DISMISS"})
+    commit = normalize_commit(os.environ.get("DOPUSK_COMMIT", ""))
+    payload = {"body": body, "event": args.event}
+    if commit:
+        payload["commit_id"] = commit
+    _request("POST", base, payload)
+    print(f"Ревью опубликовано в PR #{number}: {args.event}.")
+    return 0
+
+
+def cmd_card(args: argparse.Namespace) -> int:
+    body = Path(args.file).read_text(encoding="utf-8")
+    found = MARKER_RE.search(body)
+    if not found:
+        raise SystemExit("dopusk.github: в файле нет метки карточки")
+    title = next((line[3:].strip() for line in body.splitlines() if line.startswith("## ")), f"Карточка изменения: {found.group(1)}")
+    issues = [item for item in _all_pages(f"/repos/{_repo()}/issues?state=all") if "pull_request" not in item]
+    number = next((item["number"] for item in issues if found.group(0) in (item.get("body") or "")), None)
+    change: dict[str, Any] = {"title": title, "body": body}
+    if args.close:
+        change.update(state="closed", state_reason="completed")
+    if number is None:
+        created = _request("POST", f"/repos/{_repo()}/issues", {"title": title, "body": body})
+        number = created.get("number")
+        if args.close and number:
+            _request("PATCH", f"/repos/{_repo()}/issues/{number}", change)
+        print(f"Карточка заведена: #{number}.")
+    else:
+        _request("PATCH", f"/repos/{_repo()}/issues/{number}", change)
+        print(f"Карточка #{number} обновлена" + (" и закрыта." if args.close else "."))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m dopusk.github", description="Отчёты, согласования и паспорт в GitHub")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -281,6 +333,18 @@ def main(argv: list[str] | None = None) -> int:
     comment.add_argument("--marker", default=COMMENT_MARKER,
                          help="метка, по которой комментарий находят и обновляют; должна быть в файле")
     comment.set_defaults(handler=cmd_comment)
+
+    review = commands.add_parser("review", help="опубликовать ревью агента как ревью pull request")
+    review.add_argument("file")
+    review.add_argument("--pr", type=int)
+    review.add_argument("--event", choices=("COMMENT", "REQUEST_CHANGES"), default="COMMENT")
+    review.add_argument("--marker", default="<!-- dopusk-review -->", help="метка ревью агента в тексте")
+    review.set_defaults(handler=cmd_review)
+
+    card = commands.add_parser("card", help="завести или обновить карточку изменения")
+    card.add_argument("file")
+    card.add_argument("--close", action="store_true", help="закрыть карточку: версия выпущена")
+    card.set_defaults(handler=cmd_card)
 
     args = parser.parse_args(argv)
     return args.handler(args)

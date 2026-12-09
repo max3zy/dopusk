@@ -41,3 +41,16 @@ def test_request_lists_criteria_and_cuts_long_diff():
     request = review.build_request("x" * (review.DIFF_LIMIT + 10), specs)
     assert "REQ-CANCEL-1: Свой заказ в пути отменяется" in request and "diff обрезан" in request
     assert "Спецификаций нет" in review.build_request("+ строка", [])
+
+
+def test_verdict_is_counted_by_code_from_numbered_remarks():
+    text = ("**Что изменилось**\n\n1. Это не замечание, а список изменений\n\n**Замечания**\n\n"
+            "1. `tools.py` — возврат и отмена подряд выдают деньги дважды.\n2) `llm.py` — отмена по отрицанию.\n\n"
+            "**Вопросы к автору**\n\n1. Порог верный?\n")
+    assert review.remark_count(text) == 2
+    assert review.remark_count("**Замечания**\n\nЗамечаний нет.\n") == 0 and review.remark_count("без разделов") == 0
+
+    rendered = review.render(text, "cheap-model", "c0ffee00", [], [])
+    assert "<!-- remarks:2 -->" in rendered and "на доработку, замечаний 2" in rendered
+    clean = review.render("**Замечания**\n\nЗамечаний нет.", "cheap-model", "c0ffee00", [], [])
+    assert "<!-- remarks:0 -->" in clean and "замечаний нет" in clean

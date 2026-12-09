@@ -70,6 +70,10 @@ class Checklist:
     service: str
     checks: tuple[CheckSpec, ...]
     source_path: str = ""
+    # Правила, которые версия не может менять под себя: в CI они берутся из защищённой ветки.
+    pinned: tuple[str, ...] = ()
+    # Файлы, от которых зависят проверки: их изменение паспорт показывает владельцу.
+    watched: tuple[str, ...] = ()
 
 
 @dataclass
@@ -114,6 +118,8 @@ class Passport:
     generated_at: str
     checklist_path: str
     results: list[CheckResult]
+    # Что версия меняет в правилах собственной проверки. На вердикт не влияет: его дают действующие правила.
+    notes: list[str] = field(default_factory=list)
 
     @property
     def open_results(self) -> list[CheckResult]:
@@ -134,5 +140,6 @@ class Passport:
             "admitted": self.admitted,
             "total": len(self.results),
             "open": len(self.open_results),
+            "rule_notes": list(self.notes),
             "checks": [r.to_dict() for r in self.results],
         }
