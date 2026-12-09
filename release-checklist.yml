@@ -8,6 +8,8 @@ service: demo-support-agent
 pinned:
   - "specs/*.yml"
   - "demo/bench/baselines/*.json"
+  # Прогонщик приёмки: он судит сценарии, поэтому версия не должна приносить свой.
+  - "demo/acceptance/*.py"
 
 # Файлы, от которых зависят проверки. Если версия их меняет, паспорт называет их владельцу.
 watched:
