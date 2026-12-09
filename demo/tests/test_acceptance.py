@@ -41,6 +41,13 @@ def test_acceptance_runs_every_scenario_and_reports_per_criterion(monkeypatch, t
     assert "не вызван refund_order(A-1002)" in by_id["REQ-STATUS-2"]["failures"][0]
     assert run_acceptance.run("test", specs_dir=tmp_path / "пусто")["criteria"] == []
 
+    # Запись первого прогона каждого сценария: по ней видно, что агент сделал и сказал.
+    assert [(d["criterion"], d["passed"]) for d in report["dialogs"]] == [("REQ-STATUS-1", True), ("REQ-STATUS-2", False)]
+    first = report["dialogs"][0]
+    assert first["message"] == "Где мой заказ A-1002?" and "в пути" in first["answer"]
+    assert first["calls"] == [{"name": "get_order", "order_id": "A-1002", "refused": ""}]
+    assert "не вызван refund_order(A-1002)" in report["dialogs"][1]["why"]
+
 
 def test_judge_names_every_failed_expectation():
     # По одной первой причине не понять, что на самом деле произошло с заказом.

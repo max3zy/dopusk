@@ -4,6 +4,10 @@
 
 Критерий выполнен, только если прошли все повторы всех его сценариев.
 Исход судит код: вызванные инструменты и текст ответа.
+
+В отчёт попадает и запись первого прогона каждого сценария: что ответил агент
+и какие инструменты вызвал. На вердикт она не влияет, по ней человек видит,
+что стоит за словом «не выполнен».
 """
 
 from __future__ import annotations
@@ -27,17 +31,20 @@ def run(commit: str, specs_dir: Path | None = None, repeats: int = 2) -> dict[st
     model = make_model()
     system_prompt = load_system_prompt()
     criteria = []
+    dialogs = []
     for spec in load_specs(specs_dir or ROOT / "specs"):
         for criterion in spec["criteria"]:
             failures: list[str] = []
             runs = 0
             for scenario in criterion["scenarios"]:
-                for _ in range(repeats):
+                for attempt in range(repeats):
                     runs += 1
                     transcript = run_agent(model, system_prompt, scenario["message"], Session(scenario["customer"]))
                     why = judge(scenario["expect"], transcript)
                     if why:
                         failures.append(f"«{scenario['message']}»: {why}")
+                    if attempt == 0:
+                        dialogs.append(_dialog(criterion["id"], scenario, transcript, why))
             criteria.append({
                 "id": criterion["id"],
                 "spec": spec["id"],
@@ -47,7 +54,18 @@ def run(commit: str, specs_dir: Path | None = None, repeats: int = 2) -> dict[st
                 "failed_runs": len(failures),
                 "failures": list(dict.fromkeys(failures))[:5],
             })
-    return {"commit": commit, "model": model.name, "repeats": repeats, "criteria": criteria}
+    return {"commit": commit, "model": model.name, "repeats": repeats, "criteria": criteria, "dialogs": dialogs}
+
+
+def _dialog(criterion_id: str, scenario: dict[str, Any], transcript: Any, why: str) -> dict[str, Any]:
+    """Запись одного прогона: сообщение клиента, вызовы инструментов, ответ агента."""
+    calls = []
+    for call in transcript.session.calls:
+        result = call.get("result") or {}
+        calls.append({"name": call["name"], "order_id": str(call["arguments"].get("order_id", "")),
+                      "refused": str(result.get("error", ""))})
+    return {"criterion": criterion_id, "customer": scenario["customer"], "message": scenario["message"],
+            "calls": calls, "answer": transcript.text, "passed": not why, "why": why}
 
 
 def main() -> None:
