@@ -48,13 +48,35 @@ def removed_tests(diff: str) -> list[str]:
     return sorted(removed - added)
 
 
-def build_request(diff: str, specs: list[dict]) -> str:
+SECOND_ROUND = (
+    "Это повторный круг ревью. Замечание, на которое разработчик уже ответил, не повторяй. "
+    "Ответ «fixed» проверь по diff: если правки там нет, оставь замечание и скажи, чего не хватает. "
+    "Ответ «declined» с причиной считается разобранным: принимать причину или нет, решает владелец, а не ты. "
+    "В раздел «Замечания» пиши только новое, то, чего в ответах нет. "
+    "Если нового нет, напиши в этом разделе одну строку без номера: «Новых замечаний нет»."
+)
+
+
+def developer_answers(changed: list[str], root: Path = ROOT) -> str:
+    """Ответы разработчика на прошлое ревью, если версия их приносит: reviews/<спецификация>.yml."""
+    texts = []
+    for name in sorted(changed):
+        path = root / name
+        if fnmatch.fnmatch(name, "reviews/*.yml") and path.is_file():
+            texts.append(f"### {name}\n{path.read_text(encoding='utf-8').strip()}")
+    return "\n\n".join(texts)
+
+
+def build_request(diff: str, specs: list[dict], answers: str = "") -> str:
     lines = ["## Требования из specs/"]
     for spec in specs:
         lines.append(f"### {spec['title']}")
         lines += [f"- {criterion['id']}: {criterion['text']}" for criterion in spec["criteria"]]
     if not specs:
         lines.append("Спецификаций нет.")
+    if answers:
+        # Без этого ревьюер на каждом круге повторяет то, что разработчик уже разобрал, и цикл не сходится.
+        lines += ["", "## Ответы разработчика на прошлое ревью", answers, "", SECOND_ROUND]
     cut = diff[:DIFF_LIMIT]
     if len(diff) > DIFF_LIMIT:
         cut += "\n… diff обрезан, дальше не показан …"
@@ -70,11 +92,16 @@ def remark_count(text: str) -> int:
     return len(re.findall(r"(?m)^\s*\d+[.)]\s+\S", body))
 
 
-def render(text: str, model: str, commit: str, changed_gate: list[str], lost_tests: list[str]) -> str:
+def render(text: str, model: str, commit: str, changed_gate: list[str], lost_tests: list[str],
+           second_round: bool = False) -> str:
     remarks = remark_count(text)
-    verdict = (f"**Вердикт ревьюера: на доработку, замечаний {remarks}.** На каждое разработчик отвечает в "
+    new = "новых " if second_round else ""
+    verdict = (f"**Вердикт ревьюера: на доработку, {new}замечаний {remarks}.** На каждое разработчик отвечает в "
                "`reviews/<спецификация>.yml`: исправил или оставил с причиной. Ответы попадают в карточку изменения."
-               if remarks else "**Вердикт ревьюера: замечаний нет.**")
+               if remarks else f"**Вердикт ревьюера: {new}замечаний нет.**")
+    if second_round and not remarks:
+        verdict += (" Ответы разработчика на прошлое ревью прочитаны. Замечания, которые он оставил без правки, "
+                    "стоят в карточке изменения с причинами: их принимает владелец.")
     out = [MARKER, f"<!-- remarks:{remarks} -->", f"## Ревью агента · версия `{commit[:8]}`", "", verdict, ""]
     if changed_gate:
         out += ["> ⚠️ **PR меняет сами проверки.** Посмотрите эти файлы глазами: "
@@ -109,11 +136,12 @@ def main() -> int:
         print("ревью: изменений нет")
         return 0
     system = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
+    answers = developer_answers(changed)
     answer = model.ask([{"role": "system", "content": system},
-                        {"role": "user", "content": build_request(diff, load_specs(ROOT / "specs"))}])
+                        {"role": "user", "content": build_request(diff, load_specs(ROOT / "specs"), answers)}])
     commit = args.commit or _git("rev-parse", "HEAD").strip()
-    Path(args.out).write_text(render(answer, model.name, commit, gate_files(changed), removed_tests(diff)),
-                              encoding="utf-8")
+    Path(args.out).write_text(render(answer, model.name, commit, gate_files(changed), removed_tests(diff),
+                                     second_round=bool(answers)), encoding="utf-8")
     print(f"ревью: готово → {args.out}")
     return 0
 
