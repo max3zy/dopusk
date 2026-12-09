@@ -120,6 +120,8 @@ class Passport:
     results: list[CheckResult]
     # Что версия меняет в правилах собственной проверки. На вердикт не влияет: его дают действующие правила.
     notes: list[str] = field(default_factory=list)
+    # Версия меняла сами правила (чеклист, эталон, принятую спецификацию), а не только файлы рядом с ними.
+    rules_changed: bool = False
 
     @property
     def open_results(self) -> list[CheckResult]:
@@ -141,5 +143,6 @@ class Passport:
             "total": len(self.results),
             "open": len(self.open_results),
             "rule_notes": list(self.notes),
+            "rules_changed": self.rules_changed,
             "checks": [r.to_dict() for r in self.results],
         }

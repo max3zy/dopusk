@@ -75,6 +75,8 @@ HOLES = [
      "закреплённые правила не подменяются: версия проверяется по чеклисту, который сама изменила"),
     ("guard.py", "elif other.status != item.status:", "elif False:",
      "паспорт молчит о том, что чеклист версии изменил бы исход пункта"),
+    ("cli.py", "    rules_changed = bool(notes)", "    rules_changed = False",
+     "подмена закреплённых правил показана в паспорте спокойной строкой, без предупреждения"),
     ("card.py", 'fresh = bool(acceptance) and bool(commit) and normalize_commit(acceptance.get("commit", "")) == commit',
      "fresh = bool(acceptance)", "карточка ставит галочки критериев по отчёту прошлой версии"),
 ]

@@ -85,8 +85,9 @@ def render_card(
             lines.append(f"| {_line(check['title'])} | {_ICONS.get(check['status'], '')} {check['status_label']} "
                          f"| {_line(check['owner'])} | {_line(check.get('next_step') or '—')} |")
         lines.append("")
+        mark = "⚠️" if passport.get("rules_changed", True) else "👀"
         for note in passport.get("rule_notes") or []:
-            lines.append(f"> ⚠️ {_line(note)}")
+            lines.append(f"> {mark} {_line(note)}")
         if passport.get("rule_notes"):
             lines.append("")
     else:
