@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -60,8 +61,21 @@ def build_request(diff: str, specs: list[dict]) -> str:
     return "\n".join(lines) + "\n\n## Diff\n```diff\n" + cut + "\n```"
 
 
+def remark_count(text: str) -> int:
+    """Сколько пронумерованных замечаний в разделе «Замечания». Считает код, а не модель."""
+    parts = re.split(r"\*\*Замечания\*\*", text, maxsplit=1)
+    if len(parts) < 2:
+        return 0
+    body = re.split(r"\n\*\*[^*\n]+\*\*|\n---", parts[1], maxsplit=1)[0]
+    return len(re.findall(r"(?m)^\s*\d+[.)]\s+\S", body))
+
+
 def render(text: str, model: str, commit: str, changed_gate: list[str], lost_tests: list[str]) -> str:
-    out = [MARKER, f"## Ревью агента · версия `{commit[:8]}`", ""]
+    remarks = remark_count(text)
+    verdict = (f"**Вердикт ревьюера: на доработку, замечаний {remarks}.** На каждое разработчик отвечает в "
+               "`reviews/<спецификация>.yml`: исправил или оставил с причиной. Ответы попадают в карточку изменения."
+               if remarks else "**Вердикт ревьюера: замечаний нет.**")
+    out = [MARKER, f"<!-- remarks:{remarks} -->", f"## Ревью агента · версия `{commit[:8]}`", "", verdict, ""]
     if changed_gate:
         out += ["> ⚠️ **PR меняет сами проверки.** Посмотрите эти файлы глазами: "
                 + ", ".join(f"`{name}`" for name in changed_gate), ""]

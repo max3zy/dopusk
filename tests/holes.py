@@ -71,6 +71,12 @@ HOLES = [
      "после перезапуска job гейт берёт первый попавшийся отчёт, а не свежий"),
     ("github.py", "if root != target and root not in target.parents:", "if False:",
      "архив с отчётами пишет файлы за пределы папки доказательств"),
+    ("guard.py", "        shutil.copyfile(source, dest)", "        pass",
+     "закреплённые правила не подменяются: версия проверяется по чеклисту, который сама изменила"),
+    ("guard.py", "elif other.status != item.status:", "elif False:",
+     "паспорт молчит о том, что чеклист версии изменил бы исход пункта"),
+    ("card.py", 'fresh = bool(acceptance) and bool(commit) and normalize_commit(acceptance.get("commit", "")) == commit',
+     "fresh = bool(acceptance)", "карточка ставит галочки критериев по отчёту прошлой версии"),
 ]
 
 

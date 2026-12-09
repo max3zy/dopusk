@@ -113,6 +113,19 @@ def _scenario_errors(scenario: Any, where: str) -> list[str]:
     return errors
 
 
+def load_spec(path: str | Path) -> dict[str, Any]:
+    """Одна спецификация из файла, проверенная."""
+    path = Path(path)
+    try:
+        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as exc:
+        raise EvidenceError(f"спецификация {path.name} не читается: {exc}") from exc
+    errors = validate_spec(raw)
+    if errors:
+        raise EvidenceError(f"спецификация {path.name} с ошибками: {'; '.join(errors[:3])}")
+    return raw
+
+
 def load_specs(folder: str | Path) -> list[dict[str, Any]]:
     """Все спецификации из папки. Битая спецификация — ошибка, а не «требований нет»."""
     folder = Path(folder)
@@ -122,13 +135,7 @@ def load_specs(folder: str | Path) -> list[dict[str, Any]]:
     seen_specs: set[str] = set()
     seen_criteria: set[str] = set()
     for path in sorted(folder.glob("*.yml")) + sorted(folder.glob("*.yaml")):
-        try:
-            raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError) as exc:
-            raise EvidenceError(f"спецификация {path.name} не читается: {exc}") from exc
-        errors = validate_spec(raw)
-        if errors:
-            raise EvidenceError(f"спецификация {path.name} с ошибками: {'; '.join(errors[:3])}")
+        raw = load_spec(path)
         if raw["id"] in seen_specs:
             raise EvidenceError(f"спецификация {path.name}: id {raw['id']} уже занят другой спецификацией")
         seen_specs.add(raw["id"])

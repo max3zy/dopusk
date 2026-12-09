@@ -39,6 +39,7 @@ def to_markdown(passport: Passport) -> str:
         "",
         f"**{verdict}.** {rest}",
         "",
+        *_notes_block(passport),
         "| Проверка | Статус | Доказательство | Владелец | Что дальше |",
         "|---|---|---|---|---|",
     ]
@@ -62,8 +63,16 @@ def to_markdown(passport: Passport) -> str:
     return "\n".join(lines)
 
 
+def _notes_block(passport: Passport) -> list[str]:
+    if not passport.notes:
+        return []
+    return ["> ⚠️ **Версия меняет правила собственной проверки.**", *(f"> - {_cell(note)}" for note in passport.notes), ""]
+
+
 def to_text(passport: Passport) -> str:
     lines = [f"Паспорт релиза: {passport.service}, {_version(passport)}", verdict_line(passport), ""]
+    if passport.notes:
+        lines += ["Версия меняет правила собственной проверки:", *(f"  ! {note}" for note in passport.notes), ""]
     for item in passport.results:
         lines.append(f"{_ICONS[item.status]} {item.title} — {item.status.label}")
         lines.append(f"    Доказательство: {item.summary}")
