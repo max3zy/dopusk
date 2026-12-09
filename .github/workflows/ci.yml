@@ -15,7 +15,8 @@ concurrency:
 
 env:
   # Защищённая ветка: из неё берутся закреплённые правила и сам гейт. Версия не проверяет себя своими правилами.
-  TRUSTED_REF: ${{ github.base_ref || github.event.repository.default_branch }}
+  # Всегда основная ветка репозитория, а не цель PR: иначе автор открыл бы PR в собственную ветку со своими правилами.
+  TRUSTED_REF: ${{ github.event.repository.default_branch }}
   # Версия — последний коммит ветки PR, а не служебный merge-коммит GitHub.
   DOPUSK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
   RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -170,7 +171,8 @@ jobs:
       - name: Закреплённые правила
         run: |
           dopusk pin --from .trusted --label "$TRUSTED_REF" --out rules.json
-          git diff --name-only "origin/$TRUSTED_REF...HEAD" > changed.txt || : > changed.txt
+          # Без запасного пустого списка: если diff не посчитался, шаг падает, а не молчит.
+          git diff --name-only "origin/$TRUSTED_REF...HEAD" > changed.txt
       - name: Отчёты этого запуска
         # Не download-artifact: после перезапуска job у запуска несколько отчётов с одним именем.
         # Нужен самый поздний, иначе старый удачный прогон спрячет свежий провал.
@@ -219,7 +221,8 @@ jobs:
           dopusk card --changed-files changed.txt --passport passport.json \
             --acceptance evidence/acceptance/acceptance.json --pr "$PR_URL"
           for file in cards/*.md; do
-            [ -f "$file" ] && python -m dopusk.github card "$file"
+            [ -f "$file" ] || continue
+            python -m dopusk.github card "$file"
           done
       - uses: actions/upload-artifact@v4
         if: always()

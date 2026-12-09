@@ -35,6 +35,7 @@ if [ -f changed.txt ]; then
   dopusk card --changed-files changed.txt --passport passport.json \
     --acceptance evidence/acceptance/acceptance.json --pr "${PR_URL:-}" --release "$release_url"
   for file in cards/*.md; do
-    [ -f "$file" ] && GITHUB_TOKEN="$GH_TOKEN" GITHUB_REPOSITORY="$GH_REPO" python -m dopusk.github card "$file" --close
+    [ -f "$file" ] || continue
+    GITHUB_TOKEN="$GH_TOKEN" GITHUB_REPOSITORY="$GH_REPO" python -m dopusk.github card "$file" --close
   done
 fi
