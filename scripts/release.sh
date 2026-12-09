@@ -2,8 +2,8 @@
 # Выпускает допущенную версию: вливает pull request и создаёт релиз с паспортом.
 # Вызывается гейтом только после вердикта «допущен».
 #
-# Окружение: GH_TOKEN, GH_REPO, PR (номер), DOPUSK_COMMIT (допущенный коммит).
-# Рядом должны лежать passport.md и passport.json.
+# Окружение: GH_TOKEN, GH_REPO, PR (номер), DOPUSK_COMMIT (допущенный коммит); PR_URL — для карточки.
+# Рядом должны лежать passport.md и passport.json; changed.txt — список изменённых файлов версии.
 set -euo pipefail
 
 state=$(gh pr view "$PR" --json state,baseRefName,headRefOid \
@@ -28,3 +28,13 @@ merged=$(gh pr view "$PR" --json mergeCommit --jq .mergeCommit.oid)
 tag="release-$(date -u +%Y%m%d-%H%M)-$short"
 gh release create "$tag" --target "$merged" --title "Релиз $short" --notes-file passport.md passport.md passport.json
 echo "выпуск: версия $short влита и выпущена как $tag"
+
+# Карточки изменений этой версии закрываются ссылкой на релиз.
+if [ -f changed.txt ]; then
+  release_url=$(gh release view "$tag" --json url --jq .url)
+  dopusk card --changed-files changed.txt --passport passport.json \
+    --acceptance evidence/acceptance/acceptance.json --pr "${PR_URL:-}" --release "$release_url"
+  for file in cards/*.md; do
+    [ -f "$file" ] && GITHUB_TOKEN="$GH_TOKEN" GITHUB_REPOSITORY="$GH_REPO" python -m dopusk.github card "$file" --close
+  done
+fi
