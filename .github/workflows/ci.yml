@@ -130,8 +130,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install -e .
-      - run: python -m agents.review --base "origin/${{ github.base_ref }}" --out review.md
+      - name: Защищённая ветка
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TRUSTED_REF }}
+          path: .trusted
+      # Ревьюер, как и гейт, берётся из защищённой ветки: версия не выбирает, кто и как её ревьюит.
+      - run: pip install ./.trusted
+      - run: >
+          PYTHONPATH=.trusted python .trusted/agents/review.py --repo .
+          --base "origin/${{ github.base_ref }}" --out review.md
       - name: Ревью в PR
         env:
           GITHUB_TOKEN: ${{ github.token }}

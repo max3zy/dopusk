@@ -2,6 +2,9 @@
 
     python -m agents.review --base origin/main --out review.md
 
+В CI ревьюер запускается из защищённой ветки и смотрит на чужую рабочую копию (--repo):
+версия не выбирает, кто и как будет её ревьюить.
+
 Ревью совещательное. Статусы проверок ставит не оно, а гейт по отчётам.
 Список затронутых файлов проверок считает код, а не модель.
 Без ключа модели ревью не пишется, файл не создаётся.
@@ -20,6 +23,8 @@ from demo.agent.llm import OpenAICompatModel, make_model
 from dopusk.specs import load_specs
 
 ROOT = Path(__file__).resolve().parent.parent
+# Что ревьюим. По умолчанию — репозиторий, в котором лежит сам ревьюер.
+REPO = ROOT
 MARKER = "<!-- dopusk-review -->"
 DIFF_LIMIT = 30000
 
@@ -66,10 +71,10 @@ INCREMENT = (
 )
 
 
-def reviewed_commit(changed: list[str], root: Path = ROOT) -> str:
+def reviewed_commit(changed: list[str], root: Path | None = None) -> str:
     """Версия, на замечания к которой отвечал разработчик: поле reviewed в его ответах."""
     for name in sorted(changed):
-        path = root / name
+        path = (root or REPO) / name
         if fnmatch.fnmatch(name, "reviews/*.yml") and path.is_file():
             found = re.search(r"(?m)^reviewed:\s*['\"]?([0-9a-fA-F]{7,40})\b", path.read_text(encoding="utf-8"))
             if found:
@@ -77,11 +82,11 @@ def reviewed_commit(changed: list[str], root: Path = ROOT) -> str:
     return ""
 
 
-def developer_answers(changed: list[str], root: Path = ROOT) -> str:
+def developer_answers(changed: list[str], root: Path | None = None) -> str:
     """Ответы разработчика на прошлое ревью, если версия их приносит: reviews/<спецификация>.yml."""
     texts = []
     for name in sorted(changed):
-        path = root / name
+        path = (root or REPO) / name
         if fnmatch.fnmatch(name, "reviews/*.yml") and path.is_file():
             texts.append(f"### {name}\n{path.read_text(encoding='utf-8').strip()}")
     return "\n\n".join(texts)
@@ -138,17 +143,22 @@ def render(text: str, model: str, commit: str, changed_gate: list[str], lost_tes
 
 
 def _git(*args: str) -> str:
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return subprocess.run(["git", *args], cwd=REPO, capture_output=True, text=True, check=True).stdout
 
 
-def increment(since: str) -> str:
-    """Правки после прошлого ревью без самих ответов. Пусто, если той версии в истории нет или правок не было."""
-    if not since:
+def increment(since: str, files: list[str]) -> str:
+    """Правки после прошлого ревью без самих ответов. Пусто, если той версии в истории нет или правок не было.
+
+    Только по файлам, которые меняет сам pull request: если в ветку подтянули основную,
+    её изменения в ревью этой версии не попадают.
+    """
+    files = [name for name in files if not fnmatch.fnmatch(name, "reviews/*")]
+    if not since or not files:
         return ""
-    known = subprocess.run(["git", "merge-base", "--is-ancestor", since, "HEAD"], cwd=ROOT, capture_output=True)
+    known = subprocess.run(["git", "merge-base", "--is-ancestor", since, "HEAD"], cwd=REPO, capture_output=True)
     if known.returncode != 0:
         return ""
-    return _git("diff", "--no-color", f"{since}..HEAD", "--", ".", ":(exclude)reviews")
+    return _git("diff", "--no-color", f"{since}..HEAD", "--", *files)
 
 
 def main() -> int:
@@ -156,7 +166,10 @@ def main() -> int:
     parser.add_argument("--base", default="origin/main", help="с чем сравнивать ветку")
     parser.add_argument("--out", default="review.md")
     parser.add_argument("--commit", default=os.environ.get("DOPUSK_COMMIT", ""))
+    parser.add_argument("--repo", default=str(ROOT), help="рабочая копия, которую ревьюим")
     args = parser.parse_args()
+    global REPO
+    REPO = Path(args.repo).resolve()
 
     model = make_model()
     if not isinstance(model, OpenAICompatModel):
@@ -171,12 +184,12 @@ def main() -> int:
     system = (ROOT / "agents" / "reviewer.md").read_text(encoding="utf-8")
     answers = developer_answers(changed)
     since = reviewed_commit(changed) if answers else ""
-    fixes = increment(since)
+    fixes = increment(since, changed)
     if fixes.strip():
         diff = fixes
     else:
         since = ""
-    request = build_request(diff, load_specs(ROOT / "specs"), answers, since)
+    request = build_request(diff, load_specs(REPO / "specs"), answers, since)
     answer = model.ask([{"role": "system", "content": system}, {"role": "user", "content": request}])
     commit = args.commit or _git("rev-parse", "HEAD").strip()
     Path(args.out).write_text(render(answer, model.name, commit, gate_files(changed), removed_tests(diff),

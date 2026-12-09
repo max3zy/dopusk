@@ -101,5 +101,7 @@ def test_repeat_round_reviews_only_the_fixes(tmp_path):
 
 
 def test_increment_is_empty_for_unknown_commit():
-    assert review.increment("") == ""
-    assert review.increment("0000000000000000000000000000000000000000") == ""
+    assert review.increment("", ["demo/agent/tools.py"]) == ""
+    assert review.increment("0000000000000000000000000000000000000000", ["demo/agent/tools.py"]) == ""
+    # Кроме ответов разработчика версия ничего не меняла: смотреть не на что.
+    assert review.increment("HEAD", ["reviews/change-address.yml"]) == ""
