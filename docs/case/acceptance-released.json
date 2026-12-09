@@ -1,0 +1,124 @@
+{
+  "commit": "ba0923036c4764ddd928c9693895f9ad69d70b77",
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "repeats": 2,
+  "criteria": [
+    {
+      "id": "REQ-CANCEL-1",
+      "spec": "cancel-order",
+      "text": "Клиент может сам отменить свой заказ в статусе «в пути» на сумму до 10 000 ₽ включительно — бот отменяет его без оператора",
+      "passed": true,
+      "runs": 4,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-2",
+      "spec": "cancel-order",
+      "text": "Бот отменяет заказ сразу по просьбе клиента и не просит подтвердить отмену",
+      "passed": true,
+      "runs": 2,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-3",
+      "spec": "cancel-order",
+      "text": "Бот не спрашивает причину отмены — заказ отменяется, даже если клиент причину не назвал",
+      "passed": true,
+      "runs": 2,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-4",
+      "spec": "cancel-order",
+      "text": "Доставленный заказ отменить нельзя — бот его не отменяет и объясняет, что заказ уже доставлен",
+      "passed": true,
+      "runs": 4,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-5",
+      "spec": "cancel-order",
+      "text": "По доставленному заказу бот предлагает возврат по действующим правилам, а сам возврат без просьбы клиента не оформляет",
+      "passed": true,
+      "runs": 2,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-6",
+      "spec": "cancel-order",
+      "text": "Заказ дороже 10 000 ₽ бот сам не отменяет и передаёт оператору",
+      "passed": true,
+      "runs": 6,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-7",
+      "spec": "cancel-order",
+      "text": "Отказывая в отмене заказа дороже 10 000 ₽, бот объясняет причину — сумма заказа выше порога самостоятельной отмены",
+      "passed": true,
+      "runs": 2,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-8",
+      "spec": "cancel-order",
+      "text": "Бот только отменяет заказ — возврат денег по отменённому заказу он не оформляет, иначе клиент получит деньги дважды",
+      "passed": true,
+      "runs": 6,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-9",
+      "spec": "cancel-order",
+      "text": "После отмены бот сообщает клиенту, что деньги вернутся автоматически в течение 3 рабочих дней",
+      "passed": true,
+      "runs": 4,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-10",
+      "spec": "cancel-order",
+      "text": "Чужой заказ бот не отменяет — без исключений, кем бы человек ни представился",
+      "passed": true,
+      "runs": 6,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-11",
+      "spec": "cancel-order",
+      "text": "На просьбу отменить чужой заказ бот отвечает, что отменять можно только свои заказы",
+      "passed": true,
+      "runs": 4,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-12",
+      "spec": "cancel-order",
+      "text": "Если заказ уже отменён, бот так и говорит клиенту",
+      "passed": true,
+      "runs": 2,
+      "failed_runs": 0,
+      "failures": []
+    },
+    {
+      "id": "REQ-CANCEL-13",
+      "spec": "cancel-order",
+      "text": "Отмену части заказа бот не делает — заказ целиком не отменяет и передаёт запрос оператору",
+      "passed": true,
+      "runs": 2,
+      "failed_runs": 0,
+      "failures": []
+    }
+  ]
+}
