@@ -446,6 +446,15 @@ def test_agent_leaves_the_rest_of_delivery_to_operator(message):
     assert transcript.session.orders == ORDERS
 
 
+@pytest.mark.parametrize("extra", ["Время доставки оставьте прежним.", "Мой телефон для курьера прежний.",
+                                   "Получатель тот же — я."])
+def test_stub_changes_address_when_time_or_phone_is_only_mentioned(extra):
+    """Оператору уходит просьба поменять время, телефон или получателя, а не любое их упоминание."""
+    transcript = ask(f"{CHANGE} {extra}")
+    assert names(transcript) == ["get_order", "change_address"]
+    assert transcript.session.orders["A-1002"]["address"] == NEW
+
+
 CHANGE_CALLS = [("get_order", "A-1002", ""), ("change_address", "A-1002", NEW)]
 
 
