@@ -115,6 +115,9 @@ def test_address_limit_is_ten_thousand_inclusive(amount, allowed):
     ("170100, Тверь, ул. Чехова", False),            # индекс
     ("Тверь, ул. Чехова, тел. +7 900 000-00-00", False),
     ("Тверь, ул. Чехова, привезти с 9 до 12", False),  # время — не номер дома
+    ("Тверь, улица Чехова, привезти в 18", False),
+    ("Тверь, микрорайон 5, улица Чехова", False),    # номер микрорайона — не номер дома
+    ("Ангарск, микрорайон 22, 5", True),
     ("", False),
 ])
 def test_house_number_is_the_only_thing_checked_in_address(address, found):
@@ -184,6 +187,14 @@ def test_only_one_order_per_conversation():
         assert asked.call("change_address", {"order_id": order_id, "address": NEW})["error"] == SEVERAL_ORDERS
         assert asked.call("get_order", {"order_id": order_id})["address_change"] == f"нельзя: {SEVERAL_ORDERS}"
     assert "change_address" not in offered(asked)
+    # Второй номер написан так, что код его в сообщении не нашёл. О том, что заказов несколько, говорит только
+    # уже сделанная смена: без неё адрес поменялся бы в обоих.
+    for second in ("а-1007", "1007"):
+        unread = Session("anna", {"A-1006": in_transit(1500), "A-1007": in_transit(900)},
+                         request=f"Поменяйте адрес в заказах A-1006 и {second} на {NEW}.")
+        unread.call("change_address", {"order_id": "A-1006", "address": NEW})
+        assert unread.call("change_address", {"order_id": "A-1007", "address": NEW})["error"] == SEVERAL_ORDERS
+        assert unread.orders["A-1007"]["address"] == OLD
 
 
 def test_new_address_must_come_from_the_client():
